@@ -3,6 +3,22 @@
 Label: `wayfinder:map`
 Effort slug: `nextnote-agency-site`
 
+> ## ✅ DESTINATION REACHED
+>
+> All 17 tickets resolved, fog empty, and all five verification gates green — each observed, not asserted, and each re-verified independently by the orchestrating session as well as by the agent that built it. 16 commits on `main`.
+>
+> | Gate | Evidence |
+> | --- | --- |
+> | 1 — dev + `/admin` + first admin user | login path against the seeded DB **and** a true first-run against a throwaway database |
+> | 2 — `pnpm seed` clean twice | byte-identical output, `verify:seed` 56 PASS / 0 FAIL, re-run after every mutation |
+> | 3 — every route, no console errors | all 9 + `/admin`, real browser console, at 1440 **and** 375, in dev **and** production |
+> | 4 — `pnpm build` passes | 6 frontend `○` + `/_not-found`, 3 `●`, zero unintended `ƒ` |
+> | 5 — republish updates the live route | `HIT` → publish → `MISS` carrying new content → `HIT`, against `build && start` with cache debugging |
+>
+> Beyond the gates: 375px zero horizontal overflow measured by bounding box; no `any`/`as`/`!` in the frontend; `pnpm lint` clean; README complete.
+>
+> **Two dependencies were added across the whole project** — `lucide-react` and `@tailwindcss/typography`, both user-approved. A third (`@payloadcms/live-preview-react`) proved unnecessary, and a fourth (`@eslint/eslintrc`) was approved, installed, and then removed once the correct fix turned out to need no package.
+
 ## Destination
 
 A running, verified **nextnote** agency website in this repo — Next.js App Router + Payload CMS 3 on SQLite — where every one of the nine routes renders seeded content, the homepage is composed entirely of editable blocks looked up from the `home` page, drafts and live preview work from `/admin`, and all five of the brief's verification gates pass (`pnpm dev` + first admin user, `pnpm seed` clean twice, all routes render with no console errors, `pnpm build` passes, republishing a page updates the live route). Plus a README covering how to run it, the block system, where drafts/live preview are configured, and the Vercel deployment delta.
@@ -32,7 +48,7 @@ The map is done when nothing remains to decide **and** those gates are green.
 **Dependency queue — needs the user's sign-off, do not install unasked.** Research keeps surfacing these; they are parked here rather than decided, since none is needed yet:
 
 - ~~`@payloadcms/live-preview-react`~~ — **never needed.** Ticket 14 used the hand-rolled ~25-line listener and reported it "needed no compromise". The question closed itself without ever reaching the user.
-- **`@eslint/eslintrc` — APPROVED by the user.** Install as a devDependency. `pnpm lint` has been broken since the scaffold: `eslint.config.mjs` imports it, and `create-payload-app` never added it, so lint fails at config load on untouched files. **Apply this only once ticket 16 has finished** — `pnpm add` rewrites `package.json`, the lockfile and `node_modules`, which would race ticket 16's optional `verify:seed` edit and could corrupt its in-flight gate runs. After installing, run `pnpm lint` and fix or document whatever it then reports; a lint script that runs but fails is no better than one that cannot start.
+- ~~`@eslint/eslintrc`~~ — **approved by the user, installed, then removed again as unnecessary.** Declaring it did not fix `pnpm lint`; it moved the failure to `TypeError: Converting circular structure to JSON` inside eslintrc's config validator. The real cause was that `eslint.config.mjs` used `FlatCompat` for the legacy `next/core-web-vitals` names while **`eslint-config-next@16` exports flat configs directly**. Importing those directly fixed it with **no new dependency**. Lint is now clean: 0 errors, 0 warnings. Recorded because the obvious one-line fix was wrong, and the README's own "alternative" turned out to be the right answer.
 
 **`@tailwindcss/typography` — APPROVED by the user.** Install it for the Lexical rich-text output, then tune it to the Halyard `@theme` tokens rather than shipping its defaults. On Tailwind v4 it attaches via a `@config` escape hatch, as Payload's own website template does.
 
