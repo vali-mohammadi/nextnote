@@ -39,3 +39,8 @@ From [On-demand revalidation from afterChange hooks](04-research-revalidation-fr
 From [Tailwind alongside the Payload admin panel](05-research-tailwind-payload-admin-coexistence.md):
 
 - Confirm `/admin` is visually intact, and grep to confirm no top-level `src/app/layout.tsx` exists.
+
+From [Block configs and the typed renderer contract](11-task-blocks-schema-renderer-contract.md):
+
+- **`pnpm lint` is broken, and it is pre-existing** — `eslint.config.mjs` imports `@eslint/eslintrc`, which the scaffold never installed. Not one of the brief's five gates, but shipping a deliverable whose lint script throws is sloppy. The fix is a one-line devDependency, which is a **dependency addition and therefore needs the user's approval** — ask, don't just install. If they decline, say so in the README rather than leaving it silently broken.
+- Schema is at 62 tables / 241 indexes with the longest identifier at **49 of 63** — worth re-checking if anything later adds a deeply nested field, since the guard is a hard crash at init, not a warning.

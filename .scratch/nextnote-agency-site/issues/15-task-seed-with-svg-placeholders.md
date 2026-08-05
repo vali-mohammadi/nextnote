@@ -1,7 +1,7 @@
 # Idempotent seed with locally-generated SVG placeholders
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 07, 11
 Parent: [Map: nextnote agency site](../map.md)
 
@@ -81,4 +81,4 @@ Lift it mechanically. It was written against the resolved field names, in the se
 4. **All richText in the copy is paragraph-only by design**, so the Lexical conversion can be a flat paragraph mapper. Do not over-engineer it.
 5. **All six variant treatments have copy**: `hero` split (home) + centred (about/services/contact), `servicesGrid` ledger (home) + grid (services), `caseStudyShowcase` index (home) + cards (services). Seed all six so every component is exercised.
 6. **The copy leaves every relationship list empty**, i.e. the auto-pull path, deliberately. **Change one of them** — populate `caseStudyShowcase.caseStudies` on the home page explicitly — so the seed exercises *both* halves of the hybrid decision rather than only the default. Otherwise the curated path ships untested.
-7. `hero.heading` is a plain textarea with no field for the prototype's signal-red accent word. Every heading is written so the **final line** is the accent-worthy one; the renderer accents the last line by convention. **Do not add a field for it** — that was considered and rejected.
+7. **The accent-word convention changed after the copy was written — you must reconcile it.** The copywriter assumed the renderer would accent the *final line* of a heading. Ticket 11 instead implemented an explicit **`*asterisk*` marker** in `hero` and `ctaBand` headings, plus **real `\n` line breaks**. So the drafted headings in `seed-copy/pages.md` need asterisks added around the accent word and literal newlines inserted. Read what `src/blocks/Hero/` actually does and match it — do **not** add a schema field, and do not assume either convention without checking the code.

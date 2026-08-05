@@ -40,3 +40,11 @@ From [Design system and layout shell](12-task-design-system-layout-shell.md), re
 - Validate the form server-side, not just in the browser, and make the success and error states real — this is the one interactive surface on the site.
 - `src/app/(frontend)/page.tsx` was a temporary showcase that ticket 11 replaces with the real block-composed homepage; do not treat whatever is there as final.
 - `Button`/`Link` has four variants (accent, ghost, quiet, nav). `cn` is a plain join, so pass variant props rather than overriding colour via `className`.
+
+From [Block configs and the typed renderer contract](11-task-blocks-schema-renderer-contract.md), resolved — read `src/blocks/` before writing a route:
+
+- **`src/blocks` is fully type-checked but has never been rendered.** Nothing imports it into a route yet, so **your first render is its first runtime exercise** — in particular the server→client `slides` prop on the testimonial carousel. Expect to find things `tsc` could not.
+- **Fetch pages at `depth: 2`.** Sourcing is owned by each block, so a block is *correct* at any depth and merely cheaper at 2. Do not hoist sourcing into the route — that would mean a second `blockType` switch drifting from the renderer's.
+- **Reuse the exported `resolveLinkHref`** for the header and footer links, and **`RichText`** for every rich-text field. Do not write a second link resolver or a second Lexical converter.
+- **Blocks use plain `<img>`, not `next/image`, deliberately** — Next's image optimiser returns 400 on the SVG placeholders the seed uploads. If you reach for `next/image` in a route, you will hit the same wall. Either keep `<img>` or configure `unoptimized` for SVG, and say which you did.
+- `RenderBlocks` takes `draft`/`user` as props and nothing in a block reads cookies, which is what keeps blocks usable from both the public route and draft preview. Preserve that.
