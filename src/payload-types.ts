@@ -148,6 +148,22 @@ export interface Page {
    * Leave blank to derive it from title. Typed values are slugified too.
    */
   slug: string;
+  /**
+   * The page, in order. Nine blocks available; three of them offer a choice of treatment.
+   */
+  layout?:
+    | (
+        | HeroBlock
+        | LogoCloudBlock
+        | ServicesGridBlock
+        | CaseStudyShowcaseBlock
+        | TestimonialSliderBlock
+        | StatsBandBlock
+        | TwoColumnTextBlock
+        | FaqBlock
+        | CtaBandBlock
+      )[]
+    | null;
   seo?: {
     /**
      * Falls back to this document's own title.
@@ -169,25 +185,80 @@ export interface Page {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
+ * via the `definition` "HeroBlock".
  */
-export interface Media {
-  id: number;
+export interface HeroBlock {
   /**
-   * Describe the image for screen readers. Required.
+   * Both are approved. Centred suits a short page; split suits the homepage.
    */
-  alt: string;
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
+  variant: 'split' | 'centred';
+  /**
+   * Small line above the heading. Optional.
+   */
+  eyebrow?: string | null;
+  /**
+   * Line breaks are honoured — break it where the display type should wrap. Wrap one word in *asterisks* to set that word in signal red.
+   */
+  heading: string;
+  /**
+   * One sentence under the claim. Optional.
+   */
+  lede?: string | null;
+  /**
+   * Up to two. The first is the accent button, the second the outlined one.
+   */
+  links?:
+    | {
+        label: string;
+        type?: ('reference' | 'custom') | null;
+        reference?:
+          | ({
+              relationTo: 'pages';
+              value: number | Page;
+            } | null)
+          | ({
+              relationTo: 'posts';
+              value: number | Post;
+            } | null)
+          | ({
+              relationTo: 'caseStudies';
+              value: number | CaseStudy;
+            } | null)
+          | ({
+              relationTo: 'services';
+              value: number | Service;
+            } | null);
+        /**
+         * Absolute (https://…) or root-relative (/contact).
+         */
+        url?: string | null;
+        newTab?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * The ledger beside the claim. Drawn by the split treatment only.
+   */
+  facts?:
+    | {
+        /**
+         * What was measured. Plainspoken — "Time to first draft", not "Efficiency KPI".
+         */
+        label: string;
+        /**
+         * Free text, so "3.4×", "+40%" and "£2.1m" are all valid.
+         */
+        value: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * One quiet line at the foot, e.g. "Two project slots open — March onward".
+   */
+  availability?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'hero';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -275,6 +346,28 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: number;
+  /**
+   * Describe the image for screen readers. Required.
+   */
+  alt: string;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -422,16 +515,100 @@ export interface Service {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "team".
+ * via the `definition` "LogoCloudBlock".
  */
-export interface Team {
-  id: number;
-  name: string;
-  role?: string | null;
-  bio?: string | null;
-  headshot?: (number | null) | Media;
-  updatedAt: string;
-  createdAt: string;
+export interface LogoCloudBlock {
+  /**
+   * Small line above the row, e.g. "Trusted by". Optional.
+   */
+  eyebrow?: string | null;
+  /**
+   * Three at minimum — fewer than three does not read as a row.
+   */
+  logos?:
+    | {
+        media: number | Media;
+        /**
+         * The client name. Used as the image alt text.
+         */
+        name: string;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'logoCloud';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ServicesGridBlock".
+ */
+export interface ServicesGridBlock {
+  variant: 'ledger' | 'grid';
+  /**
+   * Small line above the heading. Optional.
+   */
+  eyebrow?: string | null;
+  heading: string;
+  subheading?: string | null;
+  /**
+   * Leave empty to show all services, capped by the limit below. Pick some to show exactly those, in this order.
+   */
+  services?: (number | Service)[] | null;
+  /**
+   * How many to show when the list above is empty. Ignored when you pick your own.
+   */
+  limit?: number | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'servicesGrid';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CaseStudyShowcaseBlock".
+ */
+export interface CaseStudyShowcaseBlock {
+  variant: 'index' | 'cards';
+  /**
+   * Small line above the heading. Optional.
+   */
+  eyebrow?: string | null;
+  heading: string;
+  subheading?: string | null;
+  /**
+   * Leave empty to show all case studies, capped by the limit below. Pick some to show exactly those, in this order.
+   */
+  caseStudies?: (number | CaseStudy)[] | null;
+  /**
+   * How many to show when the list above is empty. Ignored when you pick your own.
+   */
+  limit?: number | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'caseStudyShowcase';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TestimonialSliderBlock".
+ */
+export interface TestimonialSliderBlock {
+  /**
+   * Small line above the heading. Optional.
+   */
+  eyebrow?: string | null;
+  heading: string;
+  subheading?: string | null;
+  /**
+   * Leave empty to show all testimonials, capped by the limit below. Pick some to show exactly those, in this order.
+   */
+  testimonials?: (number | Testimonial)[] | null;
+  /**
+   * How many to show when the list above is empty. Ignored when you pick your own.
+   */
+  limit?: number | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'testimonialSlider';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -450,6 +627,177 @@ export interface Testimonial {
    * Optional. Single relationships are ON DELETE SET NULL, so renderers must tolerate null here.
    */
   relatedCaseStudy?: (number | null) | CaseStudy;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "StatsBandBlock".
+ */
+export interface StatsBandBlock {
+  /**
+   * Small line above the numbers. Optional.
+   */
+  eyebrow?: string | null;
+  /**
+   * Two to four. Any more and none of them land.
+   */
+  stats: {
+    /**
+     * What was measured. Plainspoken — "Time to first draft", not "Efficiency KPI".
+     */
+    label: string;
+    /**
+     * Free text, so "3.4×", "+40%" and "£2.1m" are all valid.
+     */
+    value: string;
+    id?: string | null;
+  }[];
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'statsBand';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TwoColumnTextBlock".
+ */
+export interface TwoColumnTextBlock {
+  /**
+   * Optional. Sits above both columns.
+   */
+  heading?: string | null;
+  left: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  right: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'twoColumnText';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FaqBlock".
+ */
+export interface FaqBlock {
+  /**
+   * Small line above the heading. Optional.
+   */
+  eyebrow?: string | null;
+  heading: string;
+  subheading?: string | null;
+  /**
+   * Two at minimum — one question is not a list.
+   */
+  items?:
+    | {
+        question: string;
+        answer: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        };
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'faq';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CtaBandBlock".
+ */
+export interface CtaBandBlock {
+  /**
+   * Line breaks are honoured. Wrap one word in *asterisks* to set that word in signal red.
+   */
+  heading: string;
+  /**
+   * One or two sentences under the heading. Optional.
+   */
+  body?: string | null;
+  /**
+   * Up to two. The first is the accent button, the second the outlined one.
+   */
+  links?:
+    | {
+        label: string;
+        type?: ('reference' | 'custom') | null;
+        reference?:
+          | ({
+              relationTo: 'pages';
+              value: number | Page;
+            } | null)
+          | ({
+              relationTo: 'posts';
+              value: number | Post;
+            } | null)
+          | ({
+              relationTo: 'caseStudies';
+              value: number | CaseStudy;
+            } | null)
+          | ({
+              relationTo: 'services';
+              value: number | Service;
+            } | null);
+        /**
+         * Absolute (https://…) or root-relative (/contact).
+         */
+        url?: string | null;
+        newTab?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'ctaBand';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "team".
+ */
+export interface Team {
+  id: number;
+  name: string;
+  role?: string | null;
+  bio?: string | null;
+  headshot?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
 }
@@ -558,6 +906,19 @@ export interface PayloadMigration {
 export interface PagesSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
+  layout?:
+    | T
+    | {
+        hero?: T | HeroBlockSelect<T>;
+        logoCloud?: T | LogoCloudBlockSelect<T>;
+        servicesGrid?: T | ServicesGridBlockSelect<T>;
+        caseStudyShowcase?: T | CaseStudyShowcaseBlockSelect<T>;
+        testimonialSlider?: T | TestimonialSliderBlockSelect<T>;
+        statsBand?: T | StatsBandBlockSelect<T>;
+        twoColumnText?: T | TwoColumnTextBlockSelect<T>;
+        faq?: T | FaqBlockSelect<T>;
+        ctaBand?: T | CtaBandBlockSelect<T>;
+      };
   seo?:
     | T
     | {
@@ -569,6 +930,158 @@ export interface PagesSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "HeroBlock_select".
+ */
+export interface HeroBlockSelect<T extends boolean = true> {
+  variant?: T;
+  eyebrow?: T;
+  heading?: T;
+  lede?: T;
+  links?:
+    | T
+    | {
+        label?: T;
+        type?: T;
+        reference?: T;
+        url?: T;
+        newTab?: T;
+        id?: T;
+      };
+  facts?:
+    | T
+    | {
+        label?: T;
+        value?: T;
+        id?: T;
+      };
+  availability?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LogoCloudBlock_select".
+ */
+export interface LogoCloudBlockSelect<T extends boolean = true> {
+  eyebrow?: T;
+  logos?:
+    | T
+    | {
+        media?: T;
+        name?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ServicesGridBlock_select".
+ */
+export interface ServicesGridBlockSelect<T extends boolean = true> {
+  variant?: T;
+  eyebrow?: T;
+  heading?: T;
+  subheading?: T;
+  services?: T;
+  limit?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CaseStudyShowcaseBlock_select".
+ */
+export interface CaseStudyShowcaseBlockSelect<T extends boolean = true> {
+  variant?: T;
+  eyebrow?: T;
+  heading?: T;
+  subheading?: T;
+  caseStudies?: T;
+  limit?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TestimonialSliderBlock_select".
+ */
+export interface TestimonialSliderBlockSelect<T extends boolean = true> {
+  eyebrow?: T;
+  heading?: T;
+  subheading?: T;
+  testimonials?: T;
+  limit?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "StatsBandBlock_select".
+ */
+export interface StatsBandBlockSelect<T extends boolean = true> {
+  eyebrow?: T;
+  stats?:
+    | T
+    | {
+        label?: T;
+        value?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TwoColumnTextBlock_select".
+ */
+export interface TwoColumnTextBlockSelect<T extends boolean = true> {
+  heading?: T;
+  left?: T;
+  right?: T;
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FaqBlock_select".
+ */
+export interface FaqBlockSelect<T extends boolean = true> {
+  eyebrow?: T;
+  heading?: T;
+  subheading?: T;
+  items?:
+    | T
+    | {
+        question?: T;
+        answer?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CtaBandBlock_select".
+ */
+export interface CtaBandBlockSelect<T extends boolean = true> {
+  heading?: T;
+  body?: T;
+  links?:
+    | T
+    | {
+        label?: T;
+        type?: T;
+        reference?: T;
+        url?: T;
+        newTab?: T;
+        id?: T;
+      };
+  id?: T;
+  blockName?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

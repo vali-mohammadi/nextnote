@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { authenticated, publishedOrAuthenticated } from '../access'
+import { layoutBlocks } from '../blocks/config'
 import { seoTab, slugField } from '../fields'
 
 export const Pages: CollectionConfig = {
@@ -34,36 +35,44 @@ export const Pages: CollectionConfig = {
       required: true,
     },
     slugField('title'),
-    // TODO(ticket 11): prepend a `Content` tab holding the `layout` blocks field:
-    //
-    //   {
-    //     label: 'Content',
-    //     fields: [
-    //       {
-    //         name: 'layout',
-    //         type: 'blocks',
-    //         blocks: [Hero, LogoCloud, ServicesGrid, CaseStudyShowcase, TestimonialSlider,
-    //                  StatsBand, TwoColumnText, FAQ, CTABand],
-    //       },
-    //     ],
-    //   },
-    //
-    // The field is omitted rather than declared with `blocks: []`, because an EMPTY blocks
-    // array is broken in Payload 3.87.0 — measured on this repo, not guessed:
-    //   * `buildConfig`, `payload generate:types` and the Drizzle schema push all accept it;
-    //   * but `createClientField` (payload/dist/fields/config/client.js) only copies `blocks`
-    //     onto the client field when `incomingField.blocks?.length` is truthy, so the client
-    //     field ends up carrying neither `blocks` nor `blockReferences`;
-    //   * and `buildClientFieldSchemaMap`'s `traverseFields` (@payloadcms/ui) then runs
-    //     `(field.blockReferences ?? field.blocks).map(...)` and throws
-    //     `TypeError: Cannot read properties of undefined (reading 'map')` on EVERY document
-    //     view of this collection — create, edit and versions alike.
-    // The routes still answer 200, so the breakage shows up only as a server-log stack trace
-    // and a form that fails to build. Nothing else in this collection needs to change when
-    // the real field lands.
     {
       type: 'tabs',
-      tabs: [seoTab],
+      tabs: [
+        {
+          label: 'Content',
+          fields: [
+            {
+              name: 'layout',
+              type: 'blocks',
+              // `layoutBlocks` MUST stay non-empty. An EMPTY blocks array is broken in
+              // Payload 3.87.0 — measured on this repo, not guessed:
+              //   * `buildConfig`, `payload generate:types` and the Drizzle schema push
+              //     all accept it;
+              //   * but `createClientField` (payload/dist/fields/config/client.js) only
+              //     copies `blocks` onto the client field when `incomingField.blocks?.length`
+              //     is truthy, so the client field carries neither `blocks` nor
+              //     `blockReferences`;
+              //   * and `buildClientFieldSchemaMap`'s `traverseFields` (@payloadcms/ui)
+              //     then runs `(field.blockReferences ?? field.blocks).map(...)` and throws
+              //     `TypeError: Cannot read properties of undefined (reading 'map')` on
+              //     EVERY document view of this collection — create, edit and versions
+              //     alike, while the routes still answer 200. So the breakage shows up only
+              //     as a server-log stack trace and a form that fails to build.
+              // If you ever need to remove the last block, delete this whole field instead.
+              //
+              // Imported from `blocks/config` and NOT from `blocks` (the barrel): the barrel
+              // is the render surface and pulls React, `next/link` and a `"use client"`
+              // module, none of which belong in the Payload config's module graph.
+              blocks: layoutBlocks,
+              admin: {
+                description:
+                  'The page, in order. Nine blocks available; three of them offer a choice of treatment.',
+              },
+            },
+          ],
+        },
+        seoTab,
+      ],
     },
   ],
 }
