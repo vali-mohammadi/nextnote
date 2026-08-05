@@ -31,7 +31,8 @@ The map is done when nothing remains to decide **and** those gates are green.
 
 **Dependency queue — needs the user's sign-off, do not install unasked.** Research keeps surfacing these; they are parked here rather than decided, since none is needed yet:
 
-- `@payloadcms/live-preview-react` — the server-side live-preview refresh listener. A ~25-line zero-dependency hand-rolled equivalent exists in the Draft Mode findings and is the recorded default. Needed by ticket 14. **Still unasked** — ticket 14 should default to the hand-rolled listener unless the user is asked and approves.
+- ~~`@payloadcms/live-preview-react`~~ — **never needed.** Ticket 14 used the hand-rolled ~25-line listener and reported it "needed no compromise". The question closed itself without ever reaching the user.
+- **`@eslint/eslintrc` — APPROVED by the user.** Install as a devDependency. `pnpm lint` has been broken since the scaffold: `eslint.config.mjs` imports it, and `create-payload-app` never added it, so lint fails at config load on untouched files. **Apply this only once ticket 16 has finished** — `pnpm add` rewrites `package.json`, the lockfile and `node_modules`, which would race ticket 16's optional `verify:seed` edit and could corrupt its in-flight gate runs. After installing, run `pnpm lint` and fix or document whatever it then reports; a lint script that runs but fails is no better than one that cannot start.
 
 **`@tailwindcss/typography` — APPROVED by the user.** Install it for the Lexical rich-text output, then tune it to the Halyard `@theme` tokens rather than shipping its defaults. On Tailwind v4 it attaches via a `@config` escape hatch, as Payload's own website template does.
 
@@ -85,8 +86,23 @@ The map is done when nothing remains to decide **and** those gates are green.
 <!-- GRADUATED: "Contact route behaviour" — the user chose a working form that writes to a new
      `enquiries` collection via a server action. See Decisions so far. -->
 
-- **Rich-text renderer strategy.** Lexical is Payload 3's default editor; how its JSON maps to styled React on the frontend (and how much of the converter surface to hand-write) isn't pinned down. Likely graduates off the back of the field-schema grilling.
-- **404 / not-found and loading states** across the dynamic routes. Implied by "no console errors" but never specified.
+<!-- GRADUATED: "Rich-text renderer strategy" — settled across tickets 13 and 17 rather than by the
+     grilling as predicted. `RichText` wraps the official Lexical→JSX converter; `@tailwindcss/typography`
+     (user-approved) attaches v4-natively via `@plugin` with all 18 `--tw-prose-*` variables re-pointed
+     at `@theme` tokens; and a hand-written prose constant sits alongside it. Ticket 17 measured that
+     constant and found it load-bearing, not redundant — 13 element types differ from the plugin's
+     output, and TwoColumnText/Faq pass no `prose` class at all. No converter surface was hand-written. -->
+
+<!-- GRADUATED: "404 / not-found and loading states" — not-found states exist on every dynamic route.
+     Loading states were built and then deliberately REMOVED: a Suspense boundary commits the HTTP
+     status before notFound() runs, so every missing page returned 200. Measured, then fixed by
+     deleting the three loading.tsx files — these routes are prerendered, so a loading state
+     essentially never displays, and the brief never asked for one. Misses now return real 404s. -->
+
+<!-- Fog is now empty. Every patch either graduated into a ticket or was settled directly.
+     Per the Destination above, the map is done when nothing remains to decide AND the five gates
+     are green — the latter is ticket 16's job. -->
+
 
 ## Out of scope
 
