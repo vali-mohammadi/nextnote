@@ -74,13 +74,14 @@ import type { CaseStudy, Media, Page, Post, Service, Team, Testimonial } from '.
  * ---------------------------------------------------------------------------
  *   * **`enquiries`** — no route renders one, and a hook there would fire on public
  *     traffic rather than on an admin save. See the docblock in `Enquiries.ts`.
- *   * **`users`** — the byline is invisible to the public. `users.read` is
- *     `authenticated`, so under `overrideAccess: false` with no user Payload declines to
- *     populate `posts.author` and the blog routes omit it (measured — see the long note
- *     in `src/app/(frontend)/blog/page.tsx`). There is no published HTML for a `users`
- *     edit to invalidate. ⚠️ **Ticket 17 changes this**: repointing `posts.author` at
- *     `team` (whose `read` is `anyone`) makes the byline public, at which point `team`'s
- *     hook below must also cover `/blog` and every `/blog/<slug>`.
+ *   * **`users`** — nothing a `users` row holds reaches the public site. It once held the
+ *     byline, but even then it was invisible: `users.read` is `authenticated`, so under
+ *     `overrideAccess: false` with no user Payload declined to populate `posts.author` and
+ *     the blog routes omitted it. Ticket 17 repointed `posts.author` at **`team`** (whose
+ *     `read` is `anyone`), which is what made the byline public — and moved the
+ *     invalidation duty onto `revalidateTeam` below, not onto a new `users` hook. A
+ *     `users` row is now a login and nothing else, so there is still no published HTML for
+ *     an edit to it to invalidate.
  */
 
 /**
@@ -362,30 +363,100 @@ export const revalidateServiceDelete: CollectionAfterDeleteHook<Service> = ({
 /* -------------------------------------------------------------------- `team` -- */
 
 /**
- * Exactly one path. There is deliberately no team block among the nine, so `/about` —
- * which reads the collection directly — is the only route that can render a bio.
+ * `/about` is where a team member's bio renders — there is deliberately no team block
+ * among the nine, so the collection is read directly there and nowhere else.
+ *
+ * Since ticket 17 that is no longer the whole story: `posts.author` relates to `team`, so
+ * a member's **name and role are the public byline** on `/blog` and on every
+ * `/blog/<slug>` they wrote. Renaming someone in `/admin` and revalidating `/about` alone
+ * would leave three posts serving the old name from the Full Route Cache indefinitely.
  */
-const teamRevalidation = (payload: Payload, subject: string): void =>
-  flush(payload, subject, { paths: new Set(['/about']), siteWide: false })
+const TEAM_BIO_PATH = '/about'
 
-export const revalidateTeam: CollectionAfterChangeHook<Team> = ({
+/**
+ * The `/blog/<slug>` paths whose HTML carries this team member's byline, plus the index
+ * that lists them.
+ *
+ * The read is **`overrideAccess: false` with `user: null`** on purpose, and that is where
+ * this hook's draft-awareness lives. `team` itself has no drafts — `doc._status` is
+ * `undefined` on it, which is why there is no status gate above — but `posts` does, and an
+ * unpublished post has no prerendered HTML to invalidate. Asking as the public asks is
+ * what filters those out, via `publishedOrAuthenticated`; it is also the same shape
+ * `slugParams` uses to decide which posts get built in the first place, so the two cannot
+ * disagree about what exists.
+ *
+ * `depth: 0` and `select` keep it to one narrow query on an admin save.
+ */
+const authoredPostPaths = async (payload: Payload, author: number): Promise<string[]> => {
+  const { docs } = await payload.find({
+    collection: 'posts',
+    depth: 0,
+    draft: false,
+    overrideAccess: false,
+    pagination: false,
+    select: { slug: true },
+    user: null,
+    where: { author: { equals: author } },
+  })
+
+  if (docs.length === 0) {
+    return []
+  }
+
+  const index = indexPath('posts')
+
+  return [
+    ...(index ? [index] : []),
+    ...docs.map((doc) => documentPath('posts', doc.slug)),
+  ]
+}
+
+export const revalidateTeam: CollectionAfterChangeHook<Team> = async ({
   doc,
   req: { context, payload },
 }) => {
-  if (!context.disableRevalidate) {
-    teamRevalidation(payload, `team member "${doc.name}"`)
+  if (context.disableRevalidate) {
+    return doc
   }
+
+  const paths = new Set<string>([TEAM_BIO_PATH])
+
+  for (const path of await authoredPostPaths(payload, doc.id)) {
+    paths.add(path)
+  }
+
+  flush(payload, `team member "${doc.name}"`, { paths, siteWide: false })
 
   return doc
 }
 
+/**
+ * Deletion cannot enumerate, so it goes site-wide — the one case where the blunt
+ * instrument is the only honest one.
+ *
+ * ⚠️ `posts.author` is ON DELETE SET NULL, and the constraint has already fired by the
+ * time `afterDelete` runs: the posts this person wrote no longer point at them, so
+ * `authoredPostPaths` would return an empty list and the hook would confidently
+ * invalidate nothing. That is precisely the silent-dead-hook failure this file keeps
+ * warning about. `siteWide: true` re-renders nine routes lazily instead; the alternative
+ * is `/blog/<slug>` serving a deleted person's name until the next deploy.
+ */
 export const revalidateTeamDelete: CollectionAfterDeleteHook<Team> = ({
   doc,
   req: { context, payload },
 }) => {
-  if (!context.disableRevalidate) {
-    teamRevalidation(payload, `deleted team member "${doc?.name ?? doc?.id}"`)
+  if (context.disableRevalidate) {
+    return doc
   }
+
+  const paths = new Set<string>([TEAM_BIO_PATH])
+  const index = indexPath('posts')
+
+  if (index) {
+    paths.add(index)
+  }
+
+  flush(payload, `deleted team member "${doc?.name ?? doc?.id}"`, { paths, siteWide: true })
 
   return doc
 }

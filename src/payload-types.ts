@@ -278,9 +278,9 @@ export interface Post {
    */
   publishedAt?: string | null;
   /**
-   * Single relationships are ON DELETE SET NULL — the byline can go null.
+   * Publicly visible byline. Single relationships are ON DELETE SET NULL — remove the team member and the byline goes null.
    */
-  author?: (number | null) | User;
+  author?: (number | null) | Team;
   heroImage?: (number | null) | Media;
   /**
    * Shown on the /blog index. Also the SEO description fallback.
@@ -322,32 +322,16 @@ export interface Post {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
+ * via the `definition` "team".
  */
-export interface User {
+export interface Team {
   id: number;
-  /**
-   * Byline shown on posts.
-   */
-  name?: string | null;
+  name: string;
+  role?: string | null;
+  bio?: string | null;
+  headshot?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -791,19 +775,6 @@ export interface CtaBandBlock {
   blockType: 'ctaBand';
 }
 /**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "team".
- */
-export interface Team {
-  id: number;
-  name: string;
-  role?: string | null;
-  bio?: string | null;
-  headshot?: (number | null) | Media;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
  * Submissions from the /contact form. Read-only in practice — nobody replies here.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -824,6 +795,35 @@ export interface Enquiry {
   submittedAt?: string | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users".
+ */
+export interface User {
+  id: number;
+  /**
+   * Byline shown on posts.
+   */
+  name?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'users';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

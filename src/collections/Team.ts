@@ -13,11 +13,12 @@ export const Team: CollectionConfig = {
     useAsTitle: 'name',
     defaultColumns: ['name', 'role', 'updatedAt'],
   },
-  // Exactly one path. There is no team block among the nine, so `/about` — which reads
-  // this collection directly — is the only route that can render a bio.
-  // ⚠️ Ticket 17 repoints `posts.author` from `users` to `team`. When it lands, a team
-  // member's name becomes the public byline on `/blog` and `/blog/<slug>`, and this hook
-  // must grow to cover them.
+  // Two surfaces, not one. `/about` reads this collection directly (there is no team block
+  // among the nine, so a bio renders nowhere else), and since ticket 17 `posts.author`
+  // relates to `team` — so a member's name and role are also the public byline on `/blog`
+  // and on every `/blog/<slug>` they wrote. `revalidateTeam` queries for those posts and
+  // invalidates each; `revalidateTeamDelete` goes site-wide because ON DELETE SET NULL has
+  // already severed the link by the time it runs. See `src/hooks/revalidate.ts`.
   hooks: {
     afterChange: [revalidateTeam],
     afterDelete: [revalidateTeamDelete],

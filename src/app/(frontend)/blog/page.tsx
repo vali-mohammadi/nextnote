@@ -5,7 +5,7 @@ import React from 'react'
 
 import { pad2, populated } from '@/blocks'
 import { Body, Eyebrow, Heading, Lede, Section } from '@/components'
-import type { Media, User } from '@/payload-types'
+import type { Media, Team } from '@/payload-types'
 
 import { pageContext } from '../lib/context'
 import { formatDate } from '../lib/format'
@@ -23,22 +23,23 @@ import { findPosts } from '../lib/queries'
  * No taxonomy — the index is deliberately flat (ticket 08).
  *
  * ---------------------------------------------------------------------------
- * THE BYLINE IS INVISIBLE TO THE PUBLIC, AND THAT IS THE ACCESS MATRIX WORKING
+ * THE BYLINE, AND WHY IT READS `Team` RATHER THAN `User`
  * ---------------------------------------------------------------------------
- * `posts.author` points at `users`, whose `read` rule is **`authenticated`** (see
- * `src/access/index.ts`). Under `overrideAccess: false` with no user, Payload therefore
- * declines to populate it and hands back the bare id — measured, not inferred:
+ * `posts.author` pointed at `users` until ticket 17. `users.read` is **`authenticated`**
+ * (see `src/access/index.ts`), so under `overrideAccess: false` with no user Payload
+ * declined to populate it and handed back the bare id — measured, not inferred:
  *
- *     GET /api/posts?depth=1   (anonymous)  →  "author": 4
+ *     GET /api/posts?depth=1   (anonymous, before)  →  "author": 4
+ *     GET /api/posts?depth=1   (anonymous, after)   →  "author": { "name": "…", … }
  *
- * `populated()` turns that into `null`, so the byline is simply omitted rather than
- * rendered half-built. **Do not "fix" this with `overrideAccess: true`** — it would
- * expose every field on the user document, `email` and password `hash` included, to
- * anyone who can read a post.
+ * `populated()` turned that bare id into `null`, so the public site rendered no byline at
+ * all. The fix was the relation, not the access rule: `team.read` is `anyone`, and a
+ * byline on an agency site means a team member. **Do not "fix" a missing byline with
+ * `overrideAccess: true` or a public `read` on `users`** — either publishes `email` and
+ * the password `hash` to anyone who can read a post.
  *
- * The real fix, if public bylines are wanted, is a schema change this ticket does not own:
- * point the byline at `team` (whose `read` is `anyone`) or store a plain author name on the
- * post. Recorded for whoever picks that up.
+ * `author` is still nullable here: single relationships are ON DELETE SET NULL, so a
+ * removed team member leaves the post standing with no byline rather than orphaning it.
  */
 export const metadata: Metadata = {
   description:
@@ -73,7 +74,7 @@ export default async function BlogIndexPage() {
             const date = formatDate(post.publishedAt)
             // `author` and `heroImage` are both single relationships — ON DELETE SET NULL —
             // so a byline or an image can be gone while the post lives.
-            const author = populated<User>(post.author)
+            const author = populated<Team>(post.author)
             const image = populated<Media>(post.heroImage)
 
             return (
@@ -95,10 +96,16 @@ export default async function BlogIndexPage() {
                   ) : null}
 
                   <div className={image?.url ? 'md:col-span-9' : 'md:col-span-12'}>
+                    {/* Date · name · role, in the row's own faint small type. The name
+                        steps up one tone to `muted` so the person reads as the subject of
+                        the line rather than as more metadata; the role stays faint. Same
+                        `·` separator the post page and `/work` use. */}
                     <p className="flex flex-wrap items-baseline gap-x-3 text-small text-faint">
                       {date ? <time dateTime={date.dateTime}>{date.label}</time> : null}
                       {date && author?.name ? <span aria-hidden>·</span> : null}
-                      {author?.name ? <span>{author.name}</span> : null}
+                      {author?.name ? <span className="text-muted">{author.name}</span> : null}
+                      {author?.name && author.role ? <span aria-hidden>·</span> : null}
+                      {author?.role ? <span>{author.role}</span> : null}
                     </p>
 
                     <Heading

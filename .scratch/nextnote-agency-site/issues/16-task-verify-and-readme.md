@@ -1,7 +1,7 @@
 # Run the five gates, then write the README
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 06, 13, 14, 15, 17
 Parent: [Map: nextnote agency site](../map.md)
 

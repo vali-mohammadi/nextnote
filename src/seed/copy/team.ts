@@ -4,10 +4,15 @@
  * Bios are pronoun-free by design, so nothing here has to be reconciled if a name
  * changes.
  *
- * `email` is the extra field this file adds: three of these five are also `posts`
- * authors, and `posts.author` relates to `users`. `team` and `users` are separate
- * collections, so those three need a row in each — `usersToCreate` below is the
- * projection the runner uses.
+ * `email` is the extra field this file adds: three of these five also get a `/admin`
+ * login, and logins live in `users` rather than `team`. `authorUsers` below is the
+ * projection the runner uses to create those rows.
+ *
+ * ⚠️ The email is NOT what makes someone a post author any more. Since ticket 17
+ * `posts.author` relates to **`team`** — `users.read` is `authenticated`, so an
+ * anonymous reader got a bare id and no byline — and `copy/posts.ts` resolves its
+ * `author` name against the `team` rows created from this list. The three `users` rows
+ * are now only logins; deleting one would cost a login, not a byline.
  */
 export type TeamCopy = {
   name: string

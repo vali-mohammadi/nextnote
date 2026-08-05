@@ -15,6 +15,11 @@
  *      can be compared byte for byte.
  *   4. **Content is where the routes will look for it** — slugs, block coverage, the
  *      curated relationship list, and both globals.
+ *   5. **Every post has a byline the public can actually read.** Added by ticket 17. The
+ *      defect it fixes was invisible to checks 1–4 and to `tsc`: `posts.author` related to
+ *      `users`, whose `read` is `authenticated`, so an anonymous request got back a bare
+ *      integer and `/blog` rendered no author at all. A byline is only real if it survives
+ *      `overrideAccess: false` with `user: null`, so that is how it is asked for here.
  *
  * It must never drop the database, so the flag is cleared defensively in case the
  * environment inherited it from a seed run.
@@ -312,11 +317,6 @@ for (const collection of ['services', 'team', 'testimonials'] as const) {
 const posts = await payload.find({ collection: 'posts', depth: 1, pagination: false })
 
 check(
-  'posts with a resolved users byline',
-  posts.docs.filter((doc) => typeof doc.author === 'object' && doc.author !== null).length,
-  3,
-)
-check(
   'post word counts (content paragraphs joined)',
   posts.docs.map((doc) =>
     JSON.stringify(doc.content ?? {})
@@ -370,6 +370,103 @@ check(
 check('footer columns', (footer.columns ?? []).length, 3)
 check('footer social links', (footer.socialLinks ?? []).length, 3)
 check('footer legal text', typeof footer.legalText, 'string')
+
+// ------------------------------------------------------- 5. the public byline ---
+heading('5. every post has a byline an anonymous reader can see (ticket 17)')
+
+/**
+ * The name on a populated relationship, or `null` when Payload handed back a bare id.
+ *
+ * A bare id is exactly what the defect looked like: `"author": 4`, a 200, no error, and a
+ * blog with no authors on it. Nothing above this line could see that, which is why the
+ * whole section asks the way the public asks.
+ */
+const bylineOf = (author: unknown): null | string =>
+  typeof author === 'object' &&
+  author !== null &&
+  'name' in author &&
+  typeof author.name === 'string'
+    ? author.name
+    : null
+
+const publicPosts = await payload.find({
+  collection: 'posts',
+  depth: 1,
+  overrideAccess: false,
+  pagination: false,
+  user: null,
+})
+
+check('anonymous find on posts: docs', publicPosts.totalDocs, 3)
+check(
+  'anonymous posts whose author POPULATED (a bare id here is the defect)',
+  publicPosts.docs.filter((doc) => bylineOf(doc.author) !== null).length,
+  3,
+)
+check(
+  'anonymous bylines, by name',
+  publicPosts.docs.map((doc) => bylineOf(doc.author)).sort(),
+  ['Frankie Doyle', 'Halima Sarr', 'Maren Thygesen'],
+)
+
+const teamIds = new Set(team.docs.map((doc) => doc.id))
+
+check(
+  'anonymous bylines resolving to a real team row',
+  publicPosts.docs.filter(
+    (doc) => typeof doc.author === 'object' && doc.author !== null && teamIds.has(doc.author.id),
+  ).length,
+  3,
+)
+check(
+  'anonymous bylines carrying a role for the byline line to render',
+  publicPosts.docs.filter(
+    (doc) =>
+      typeof doc.author === 'object' &&
+      doc.author !== null &&
+      typeof doc.author.role === 'string' &&
+      doc.author.role.length > 0,
+  ).length,
+  3,
+)
+
+// The reason the relation moved instead of the access rule. A byline document that
+// carried `email` or `hash` would mean `posts.author` had drifted back to `users`, or
+// that someone had opened `users` up to the public to render a name.
+check(
+  'byline documents exposing an email or password field',
+  publicPosts.docs.filter(
+    (doc) =>
+      typeof doc.author === 'object' &&
+      doc.author !== null &&
+      ('email' in doc.author || 'hash' in doc.author || 'salt' in doc.author),
+  ).length,
+  0,
+)
+
+let usersVisibleAnonymously = 0
+
+try {
+  const anonymousUsers = await payload.find({
+    collection: 'users',
+    depth: 0,
+    overrideAccess: false,
+    pagination: false,
+    user: null,
+  })
+
+  usersVisibleAnonymously = anonymousUsers.totalDocs
+} catch {
+  // Refused outright rather than returning an empty page. Either is closed.
+  usersVisibleAnonymously = 0
+}
+
+check('users rows an anonymous reader can see (must stay 0)', usersVisibleAnonymously, 0)
+check(
+  'users rows that still exist as admin logins',
+  (await payload.count({ collection: 'users' })).totalDocs,
+  4,
+)
 
 // --------------------------------------------------------------------- exit ---
 heading('result')

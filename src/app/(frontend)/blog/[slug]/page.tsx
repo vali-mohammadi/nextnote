@@ -5,7 +5,7 @@ import React from 'react'
 
 import { populated, RichText } from '@/blocks'
 import { Eyebrow, Heading, Lede, Link, Measure, Section } from '@/components'
-import type { Media, User } from '@/payload-types'
+import type { Media, Team } from '@/payload-types'
 
 import { buildContext, pageContext } from '../../lib/context'
 import { formatDate } from '../../lib/format'
@@ -16,9 +16,9 @@ import { findPost, slugParams } from '../../lib/queries'
 /**
  * `/blog/[slug]` — one journal entry.
  *
- * The byline resolves to `null` for anonymous readers because `users.read` is
- * `authenticated` — see the long note in `../page.tsx`. It appears in draft preview, where
- * there is a real user. Do not reach for `overrideAccess: true` to force it.
+ * The byline is a `team` document, not a `users` one, and that is what makes it visible to
+ * an anonymous reader at all — see the long note in `../page.tsx`. Do not reach for
+ * `overrideAccess: true` or a public `read` on `users` to render a name.
  */
 
 type RouteParams = { params: Promise<{ slug: string }> }
@@ -55,13 +55,17 @@ export default async function PostPage({ params }: RouteParams) {
   }
 
   const date = formatDate(post.publishedAt)
-  const author = populated<User>(post.author)
+  const author = populated<Team>(post.author)
   const image = populated<Media>(post.heroImage)
 
   return (
     <>
       <Section>
         <Measure as="div">
+          {/* Date · name in the eyebrow row, then the role on its own line in `signal` —
+              the same accent `/about` gives a team member's role under their name. Keeping
+              the role out of the tracked-out uppercase run stops a long title ("Founder and
+              strategy director") from swamping the date it sits beside. */}
           <div className="flex flex-wrap items-baseline gap-x-3">
             {date ? (
               <Eyebrow as="span">
@@ -75,6 +79,8 @@ export default async function PostPage({ params }: RouteParams) {
             ) : null}
             {author?.name ? <Eyebrow as="span">{author.name}</Eyebrow> : null}
           </div>
+
+          {author?.role ? <p className="mt-3 text-small text-signal">{author.role}</p> : null}
 
           <Heading as="h1" className="mt-8" size="h1">
             {post.title}

@@ -215,8 +215,9 @@ async function seed(): Promise<void> {
   log(`services: ${serviceId.size}`)
 
   // ---------------------------------------------------------------- users ---
-  // `posts.author` relates to `users`, not `team`, so the three authors need a row
-  // here as well as in `team`. The admin row is the panel login.
+  // Logins only. Since ticket 17 `posts.author` relates to `team`, so nothing below
+  // reads `userId` for a byline — the three author rows exist so those people can sign
+  // into `/admin`, and the admin row is the conventional panel login from ticket 09.
   const userId = new Map<string, number>()
 
   for (const user of [adminUser, ...authorUsers]) {
@@ -232,8 +233,11 @@ async function seed(): Promise<void> {
   log(`users: ${userId.size} (password "${seedPassword}")`)
 
   // ----------------------------------------------------------------- team ---
+  // Before posts, because `posts.author` points here. `teamId` is the byline lookup.
+  const teamId = new Map<string, number>()
+
   for (const member of teamCopy) {
-    await payload.create({
+    const doc = await payload.create({
       collection: 'team',
       context: CONTEXT,
       data: {
@@ -243,9 +247,11 @@ async function seed(): Promise<void> {
         role: member.role,
       },
     })
+
+    teamId.set(member.name, doc.id)
   }
 
-  log(`team: ${teamCopy.length}`)
+  log(`team: ${teamId.size}`)
 
   // ---------------------------------------------------------- case studies ---
   // Four published plus one draft (`sundgren`). The draft is how draft mode gets
@@ -289,10 +295,12 @@ async function seed(): Promise<void> {
 
   // ---------------------------------------------------------------- posts ---
   for (const post of postCopy) {
-    const author = userId.get(post.author)
+    // ⚠️ `teamId`, not `userId`. The byline has to survive an anonymous read, and
+    // `users.read` is `authenticated` — see the field docblock in `collections/Posts.ts`.
+    const author = teamId.get(post.author)
 
     if (author === undefined) {
-      throw new Error(`Post "${post.slug}" has no matching users row for "${post.author}"`)
+      throw new Error(`Post "${post.slug}" has no matching team row for "${post.author}"`)
     }
 
     await payload.create({

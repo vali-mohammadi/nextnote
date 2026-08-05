@@ -1,16 +1,18 @@
 /**
  * Lifted verbatim from `.scratch/nextnote-agency-site/seed-copy/posts.md`.
  *
- * `author` is the author's **name**, resolved by the runner to a `users` id.
- * `posts.author` relates to `users`, not `team`, so Maren Thygesen, Halima Sarr and
- * Frankie Doyle each carry a row in both collections — see `copy/team.ts`.
+ * `author` is the author's **name**, resolved by the runner to a **`team`** id.
+ * `posts.author` related to `users` until ticket 17, which repointed it at `team` so the
+ * byline survives an anonymous read (`users.read` is `authenticated`; `team.read` is
+ * `anyone`). Maren Thygesen, Halima Sarr and Frankie Doyle still carry a `users` row too
+ * — that is their `/admin` login, not their byline. See `copy/team.ts`.
  */
 export type PostCopy = {
   title: string
   slug: string
   /** ISO instant. `publishedAt` drives the `/blog` sort, newest first. */
   publishedAt: string
-  /** Matches a `users.name`, resolved to an id by the runner. */
+  /** Matches a `team.name`, resolved to an id by the runner. */
   author: string
   excerpt: string
   /** Paragraph-only. Blank line = new paragraph. */
