@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 06, 13, 14, 15
+Blocked by: 06, 13, 14, 15, 17
 Parent: [Map: nextnote agency site](../map.md)
 
 ## Question

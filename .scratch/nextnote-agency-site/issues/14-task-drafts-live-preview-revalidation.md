@@ -1,7 +1,7 @@
 # Draft mode, live preview, and revalidation hooks
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 03, 04, 13
 Parent: [Map: nextnote agency site](../map.md)
 
