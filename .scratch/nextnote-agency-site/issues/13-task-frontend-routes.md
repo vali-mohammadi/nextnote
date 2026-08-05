@@ -1,0 +1,30 @@
+# The nine frontend routes
+
+Type: task
+Status: open
+Blocked by: 11, 12
+Parent: [Map: nextnote agency site](../map.md)
+
+## Question
+
+Nothing to decide — build the routes.
+
+`/`, `/services`, `/services/[slug]`, `/work`, `/work/[slug]`, `/about`, `/blog`, `/blog/[slug]`, `/contact`.
+
+1. **`/` is not hardcoded.** Look up the page with slug `home` and render `RenderBlocks` over its `layout`. A change in `/admin` must change the homepage. Same mechanism serves About, Services and Contact pages where the brief composes them from blocks.
+2. Index routes (`/services`, `/work`, `/blog`) list their collections; detail routes fetch by slug and `notFound()` on a miss.
+3. `/work/[slug]` renders the three result metrics with real hierarchy, plus related services.
+4. `/about` uses `team`; testimonials surface via their block.
+5. **Static rendering.** `generateStaticParams` on every dynamic route, and confirm each route is actually static in the build output rather than accidentally dynamic — the on-demand revalidation in the next ticket depends on it.
+6. `generateMetadata` per route from the SEO group, with the agreed fallbacks.
+7. Rich text: render Lexical JSON through a styled converter (see the map's fog note on renderer strategy — resolve it here if it hasn't graduated into its own ticket).
+8. Typed throughout from `payload-types.ts`. **No `any`.**
+9. `not-found` and `loading` states for the dynamic routes.
+
+Verify every route renders with no console errors — verification gate 3.
+
+## Carried in from research
+
+- **Rich text styling is an open dependency question.** `@tailwindcss/typography` is the obvious way to style Lexical output, but it is not in the blank template and so needs the user's sign-off per the map's Notes (see the map's Dependency queue). Ask before installing; hand-written prose styles against the `@theme` tokens are the fallback.
+- **No `export const dynamic` or `revalidate` on any route.** [Draft Mode + live preview wiring](03-research-draft-mode-live-preview.md) established that draft mode does *not* force dynamic rendering, so `generateStaticParams` plus on-demand `revalidatePath` is the whole story. Correspondingly, keep any `await headers()` **inside** an `if (isDraft)` branch — at top level it silently makes every route dynamic and quietly destroys the static build that gate 4 is meant to prove.
+- **Never call `payload.find` without `overrideAccess: false`.** It defaults to `true`, which bypasses access control and leaks drafts. Thread the real `user` from `payload.auth()`.
