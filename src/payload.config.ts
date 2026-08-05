@@ -26,6 +26,28 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    /**
+     * Live-preview breakpoints, declared ONCE here rather than repeated on the three
+     * drafted collections.
+     *
+     * Payload shallow-merges `{...root.admin.livePreview, ...collection.admin.livePreview}`
+     * (`getLivePreviewConfig` in @payloadcms/ui), so a collection that declares only `url`
+     * inherits these. Deliberately NO `collections: [...]` key here: live preview is
+     * switched on by a collection having its own `admin.livePreview`, and listing
+     * collections at the root as well would enable it for entities that have no `url`
+     * function and nothing to show.
+     *
+     * 375 is the design system's stated minimum width, so it earns its place; 768 and
+     * 1440 are the tablet and desktop columns the layouts are built against. A
+     * "Responsive" (100% × 100%) option is always added by Payload and is not declared.
+     */
+    livePreview: {
+      breakpoints: [
+        { name: 'mobile', label: 'Mobile — 375', height: 667, width: 375 },
+        { name: 'tablet', label: 'Tablet — 768', height: 1024, width: 768 },
+        { name: 'desktop', label: 'Desktop — 1440', height: 900, width: 1440 },
+      ],
+    },
   },
   // `Enquiries` is the one collection the public writes to — see its docblock. It sits
   // last among the content collections so the admin sidebar keeps editorial first.

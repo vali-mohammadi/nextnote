@@ -15,6 +15,8 @@ import { fontClassNames } from '@/fonts'
 import type { Footer as FooterGlobal, Header as HeaderGlobal } from '@/payload-types'
 
 import { pageContext } from './lib/context'
+import { LivePreviewListener } from './lib/LivePreviewListener'
+import { PreviewBanner } from './lib/PreviewBanner'
 import { findFooter, findHeader } from './lib/queries'
 
 /**
@@ -130,6 +132,17 @@ export default async function FrontendLayout({ children }: { children: React.Rea
         </main>
 
         <Footer {...footerProps(footer)} />
+
+        {/* Draft-only, and gated here rather than inside the two components so the public
+            build never renders them at all — `context.draft` is `false` during the
+            prerender, so neither reaches the static HTML nor the initial client tree.
+            One place, covering all nine routes, instead of a line in every page file. */}
+        {context.draft ? (
+          <>
+            <PreviewBanner />
+            <LivePreviewListener />
+          </>
+        ) : null}
       </body>
     </html>
   )

@@ -2,10 +2,16 @@ import type { GlobalConfig } from 'payload'
 
 import { anyone, authenticated } from '../access'
 import { linkArray } from '../fields'
+import { revalidateFooter } from '../hooks/revalidate'
 
 export const Footer: GlobalConfig = {
   slug: 'footer',
   label: 'Footer',
+  // See Header.ts: no preview surfaces (no drafts), and one site-wide hook because the
+  // footer is in the layout on every route. Globals have no `afterDelete`.
+  hooks: {
+    afterChange: [revalidateFooter],
+  },
   access: {
     read: anyone,
     update: authenticated,

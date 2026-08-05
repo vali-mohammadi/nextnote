@@ -3,6 +3,8 @@ import type { CollectionConfig } from 'payload'
 import { authenticated, publishedOrAuthenticated } from '../access'
 import { layoutBlocks } from '../blocks/config'
 import { seoTab, slugField } from '../fields'
+import { revalidatePage, revalidatePageDelete } from '../hooks/revalidate'
+import { generatePreviewPath } from './paths'
 
 export const Pages: CollectionConfig = {
   slug: 'pages',
@@ -14,6 +16,26 @@ export const Pages: CollectionConfig = {
     useAsTitle: 'title',
     defaultColumns: ['title', 'slug', '_status', 'updatedAt'],
     description: 'Composed entirely from blocks. The homepage is the page with slug "home".',
+    // The two preview surfaces, and they are NOT alternatives — Payload's own template
+    // sets both on every drafted collection:
+    //   * `livePreview.url` renders the frontend in an iframe inside the edit view and
+    //     re-requests it on every save. One destructured-object argument.
+    //   * `preview` is the "Preview" button, which opens a new tab. TWO POSITIONAL
+    //     arguments, `(doc, { req, locale, token })` — a different signature, and `doc`
+    //     is the first positional rather than a `data` key.
+    // Breakpoints live once on the root config (`payload.config.ts`); a collection-level
+    // `livePreview` object is shallow-merged over the root's, so declaring only `url`
+    // here keeps them.
+    livePreview: {
+      url: ({ data }) => generatePreviewPath({ collection: 'pages', slug: data?.slug }),
+    },
+    preview: (doc) => generatePreviewPath({ collection: 'pages', slug: doc?.slug }),
+  },
+  // On-demand revalidation of the Full Route Cache. Both hooks honour
+  // `req.context.disableRevalidate`, which is what keeps `pnpm seed` working.
+  hooks: {
+    afterChange: [revalidatePage],
+    afterDelete: [revalidatePageDelete],
   },
   access: {
     read: publishedOrAuthenticated,

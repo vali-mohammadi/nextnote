@@ -2,6 +2,8 @@ import type { CollectionConfig } from 'payload'
 
 import { authenticated, publishedOrAuthenticated } from '../access'
 import { seoTab, slugField } from '../fields'
+import { revalidatePost, revalidatePostDelete } from '../hooks/revalidate'
+import { generatePreviewPath } from './paths'
 
 export const Posts: CollectionConfig = {
   slug: 'posts',
@@ -12,6 +14,17 @@ export const Posts: CollectionConfig = {
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['title', 'publishedAt', '_status', 'updatedAt'],
+    // See Pages.ts on why both of these exist and why their signatures differ.
+    livePreview: {
+      url: ({ data }) => generatePreviewPath({ collection: 'posts', slug: data?.slug }),
+    },
+    preview: (doc) => generatePreviewPath({ collection: 'posts', slug: doc?.slug }),
+  },
+  // Unlike upstream's `revalidatePost`, this also invalidates `/blog` — the index lists
+  // every post, so publishing one and leaving the index cached is a real bug there.
+  hooks: {
+    afterChange: [revalidatePost],
+    afterDelete: [revalidatePostDelete],
   },
   access: {
     read: publishedOrAuthenticated,

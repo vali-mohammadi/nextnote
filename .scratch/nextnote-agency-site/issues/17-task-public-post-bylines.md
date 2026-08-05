@@ -1,7 +1,7 @@
 # Post bylines are invisible to the public
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 14
 Parent: [Map: nextnote agency site](../map.md)
 

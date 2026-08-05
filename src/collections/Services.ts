@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { anyone, authenticated } from '../access'
 import { orderField, seoTab, slugField } from '../fields'
+import { revalidateService, revalidateServiceDelete } from '../hooks/revalidate'
 
 /**
  * The twelve curated `icon` values from ticket 08.
@@ -36,6 +37,15 @@ export const Services: CollectionConfig = {
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['title', 'icon', 'order', 'updatedAt'],
+    // No `livePreview`/`preview`: with no drafts there is nothing to preview — every save
+    // is already live, and the Preview button would just be a link to the current page.
+  },
+  // `/services/<slug>`, `/services`, and every route: a `servicesGrid` block can list
+  // services on any page and `/work/<slug>` renders a strip of related ones.
+  // ⚠️ No `_status` gate in these hooks — this collection has no such field.
+  hooks: {
+    afterChange: [revalidateService],
+    afterDelete: [revalidateServiceDelete],
   },
   // No drafts here, so every document is live and `anyone` is safe.
   access: {

@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { anyone, authenticated } from '../access'
+import { revalidateMedia, revalidateMediaDelete } from '../hooks/revalidate'
 
 /**
  * TODO: Vercel Blob storage (not wired — local disk is deliberate for this POC).
@@ -54,6 +55,14 @@ export const Media: CollectionConfig = {
   admin: {
     useAsTitle: 'alt',
     defaultColumns: ['filename', 'alt', 'mimeType', 'updatedAt'],
+  },
+  // Revalidation fires on UPDATE and DELETE, never on create: a just-uploaded file is
+  // referenced by nothing, so no rendered page can be stale because of it. A replaced
+  // file keeps its /api/media/file/<name> URL and changed alt text renders wherever the
+  // image does, so an update can affect any page — hence site-wide.
+  hooks: {
+    afterChange: [revalidateMedia],
+    afterDelete: [revalidateMediaDelete],
   },
   // Read must stay open — every image on the public site is served through
   // /api/media/file/<filename>, which is governed by this rule.

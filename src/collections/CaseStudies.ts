@@ -2,6 +2,8 @@ import type { CollectionConfig } from 'payload'
 
 import { authenticated, publishedOrAuthenticated } from '../access'
 import { metricArray, orderField, seoTab, slugField } from '../fields'
+import { revalidateCaseStudy, revalidateCaseStudyDelete } from '../hooks/revalidate'
+import { generatePreviewPath } from './paths'
 
 export const CaseStudies: CollectionConfig = {
   // Slug is camelCase to match the brief and the rest of this effort's vocabulary, so
@@ -15,6 +17,17 @@ export const CaseStudies: CollectionConfig = {
   admin: {
     useAsTitle: 'clientName',
     defaultColumns: ['clientName', 'industry', 'order', '_status', 'updatedAt'],
+    // See Pages.ts on why both of these exist and why their signatures differ.
+    livePreview: {
+      url: ({ data }) => generatePreviewPath({ collection: 'caseStudies', slug: data?.slug }),
+    },
+    preview: (doc) => generatePreviewPath({ collection: 'caseStudies', slug: doc?.slug }),
+  },
+  // `/work/<slug>` and `/work`, plus every route — a `caseStudyShowcase` block puts case
+  // studies on `/` and `/services`, and an editor can add one to any page.
+  hooks: {
+    afterChange: [revalidateCaseStudy],
+    afterDelete: [revalidateCaseStudyDelete],
   },
   access: {
     read: publishedOrAuthenticated,
