@@ -21,11 +21,17 @@ export const Users: CollectionConfig = {
   },
   fields: [
     // Email and password are added by `auth: true`.
+    //
+    // ⚠️ This used to be described as "Byline shown on posts." It is not, and has not
+    // been since ticket 17: `posts.author` relates to `team`, not `users`, because
+    // `users.read` is `authenticated` and an anonymous reader therefore got a bare id
+    // instead of a populated byline. Public bylines come from `team.name` / `team.role`.
+    // A person who both writes and logs in has a row in each collection.
     {
       name: 'name',
       type: 'text',
       admin: {
-        description: 'Byline shown on posts.',
+        description: 'Who this login belongs to. Shown in /admin only — not a public byline.',
       },
     },
   ],

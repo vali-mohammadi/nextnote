@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
 /**
  * The client half of **server-side** live preview: Payload renders the frontend in an

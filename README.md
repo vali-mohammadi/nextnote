@@ -22,7 +22,7 @@ pnpm install
 cp .env.example .env
 ```
 
-`.env` needs two keys. Note the database key is **`DATABASE_URL`** — `DATABASE_URI` was the
+`.env` needs three keys. Note the database key is **`DATABASE_URL`** — `DATABASE_URI` was the
 name earlier in Payload 3.x and is now *silently ignored*, which fails without an error.
 
 ```
@@ -31,13 +31,17 @@ PAYLOAD_SECRET=<any long random string>
 PREVIEW_SECRET=<any long random string>
 ```
 
+`PREVIEW_SECRET` is only needed for draft preview. Leave it unset and preview is *disabled*,
+not open: the admin's Preview button disappears and `/next/preview` answers 403.
+
 Then:
 
 ```bash
 pnpm dev
 ```
 
-Open <http://localhost:3000/admin> and follow the prompt to create the first admin user.
+Open <http://localhost:3000/admin>. Against an empty database this redirects to
+`/admin/create-first-user`; fill it in and you land on the dashboard.
 
 ### Seeding
 
@@ -49,9 +53,11 @@ pnpm seed
 > makes it idempotent. Run it as many times as you like; it produces byte-identical output
 > every time, including the generated images and the document ids.
 
-Seeds 18 media, 6 services, 5 team members, 5 case studies (4 published plus one **draft**, so
-Draft Mode is testable), 3 blog posts, 4 testimonials, and 4 block-composed pages. The seeded
-admin login is `dev@payloadcms.com` / `halyard-dev` (override with `SEED_ADMIN_EMAIL` and
+Seeds 18 media, 6 services, 4 admin users, 5 team members, 5 case studies (4 published plus one
+**draft**, so Draft Mode is testable), 3 blog posts, 4 testimonials, 4 block-composed pages and
+both globals — 51 documents. All nine block types and all six variant treatments appear
+somewhere in the seeded pages, so nothing in the renderer is untested by it. The seeded admin
+login is `dev@payloadcms.com` / `halyard-dev` (override with `SEED_ADMIN_EMAIL` and
 `SEED_PASSWORD`).
 
 Placeholder images are generated locally as SVG gradients from the site's own palette — nothing
@@ -59,8 +65,12 @@ is hotlinked from an image service. The generator is a pure function of a seed s
 what makes reseeds reproducible. See `src/seed/placeholders.ts`.
 
 ```bash
-npx payload run src/seed/verify.ts   # 49 read-only assertions against the seeded database
+pnpm verify:seed   # 56 read-only assertions against the seeded database; exits 1 on failure
 ```
+
+It re-checks the counts above, the sha256 of every generated image, that an anonymous reader
+sees four case studies and an authenticated one sees five, and that every post carries a byline
+resolving to a real `team` row with no user email or password hash anywhere near it.
 
 ### Scripts
 
@@ -69,8 +79,11 @@ npx payload run src/seed/verify.ts   # 49 read-only assertions against the seede
 | `pnpm dev` | Dev server on :3000 |
 | `pnpm build` / `pnpm start` | Production build and serve |
 | `pnpm seed` | Drop, recreate and reseed the database |
+| `pnpm verify:seed` | 56 read-only assertions against the seeded database |
 | `pnpm payload generate:types` | Regenerate `src/payload-types.ts` — **run after every schema change** |
 | `pnpm payload generate:importmap` | Regenerate the admin import map — needed when a field adds an admin component |
+| `pnpm lint` | ESLint 9 flat config; clean (see [Known issues](#known-issues) for what it took) |
+| `pnpm test:e2e` / `pnpm test:int` | The scaffold's Playwright + Vitest harness. The frontend smoke test was rewritten against this site; the rest is untouched scaffold and has not been run. |
 
 ---
 
@@ -135,9 +148,19 @@ Sourcing is owned by the *block*, not the route, because automatic mode is a **q
    it. That failure is the feature.
 4. Add the case in `src/blocks/RenderBlocks.tsx`.
 
-Keep the block slug short. Payload enforces a 63-character limit on generated identifiers as a
-hard crash at startup, and the longest one here is already 49 characters — on an *index* name,
-which is tighter than the table names suggest.
+That is the whole list. There is no union to hand-maintain: `LayoutBlock` in
+`src/blocks/types.ts` is `NonNullable<Page['layout']>[number]`, so step 3 is what makes step 4
+mandatory. `src/blocks/index.ts` needs no per-block export either — it exports `RenderBlocks`,
+not the components.
+
+**Give it a slug nothing else uses.** Block tables are keyed `{collection}_blocks_{slug}` with
+the field path absent, so two blocks sharing a slug do not error — they merge into one table and
+corrupt each other's rows. `src/blocks/config.ts` throws at config-build time to catch that.
+
+**Keep the slug short.** Payload enforces a 63-character limit on generated identifiers as a
+hard crash at startup, and the longest one here is already 49 characters
+(`_pages_v_blocks_case_study_showcase_parent_id_idx`) — an *index* name, which is tighter than
+the table names suggest.
 
 ---
 
@@ -147,12 +170,24 @@ which is tighter than the table names suggest.
 `/blog/[slug]` · `/contact`
 
 Every one is prerendered — static, or SSG via `generateStaticParams`. None is server-rendered on
-demand. The only dynamic routes in the build are the admin panel, the API, and the two preview
-handlers, all of which must be.
+demand. In the build that is six frontend `○` (`/`, `/services`, `/work`, `/about`, `/blog`,
+`/contact`) plus `/_not-found`, and three `●` (`/services/[slug]`, `/work/[slug]`,
+`/blog/[slug]`). The only `ƒ` entries are the admin panel, the API, and the two preview handlers,
+all of which must be.
+
+That is not incidental — it is the precondition for the revalidation below. A route rendered on
+demand has no Full Route Cache entry, so nothing would be invalidated and nothing would prove it.
 
 Pages are fetched at `depth: 2`. `/about` and `/contact` are hybrids: they render their page's
 blocks *and* a section the route supplies directly — `/about` reads the `team` collection, which
 has no block of its own. Only the homepage is required to be entirely block-composed.
+
+**Posts carry a public byline.** `posts.author` relates to **`team`**, not `users`, and both
+`/blog` and `/blog/[slug]` render the author's name and role. This is a correctness matter, not a
+design one: `users.read` is `authenticated`, so under `overrideAccess: false` an anonymous read
+gets a bare id rather than a populated document and every post shipped bylineless. `team.read` is
+`anyone` and it already carries the `role` the byline wants. Do not "fix" a missing byline by
+opening up `users` — that publishes `email` and the password `hash` to anyone who can read a post.
 
 **`/contact` has a working form.** It posts through a server action into an `enquiries`
 collection (`src/collections/Enquiries.ts`), validated server-side, and submissions are readable
@@ -192,10 +227,35 @@ save is a `PATCH` to Payload's REST route handler, which Next supports as a call
 does **not** work outside an HTTP request, which is why every seed write passes
 `context: { disableRevalidate: true }`. A hook that ignores that flag breaks `pnpm seed`.
 
-Hooks gate on `doc._status === 'published'`, so a draft-only save never touches the public route.
-Unpublishing, deleting, and **changing a slug** all revalidate the *old* path as well as the new
-one. Documents that only ever appear inside a block (testimonials, for instance) revalidate
-site-wide via `revalidatePath('/', 'layout')`, which was measured to reach all nine routes.
+On the three drafted collections the hooks gate on `doc._status === 'published'`, so a draft-only
+save never touches the public route. Unpublishing, deleting, and **changing a slug** all
+revalidate the *old* path as well as the new one — a slug change on a published case study takes
+the old URL from a cached 200 to a 404 and rebuilds the index that linked it.
+
+`services`, `team`, `testimonials` and `media` have **no** drafts, so `doc._status` is `undefined`
+on them and a copy-pasted status gate there would be a hook that never fires. They are handled by
+reach instead:
+
+| Collection | Reach |
+| --- | --- |
+| `testimonials`, `media` | Site-wide. They surface only through a block an editor can place anywhere, so there is no canonical path to invalidate. `media` fires on update only — a fresh upload is referenced by nothing. |
+| `services` | `/services/<slug>` and `/services`, **plus** site-wide, because a `servicesGrid` block can sit on any page and `/work/<slug>` renders a strip of related services. |
+| `team` | Precise, and this is the interesting one. |
+
+**`team` reaches further than `/about`.** Since posts are bylined from `team`, renaming someone
+has to invalidate every page carrying their name, not just their bio. `revalidateTeam` therefore
+revalidates `/about`, `/blog`, and one `/blog/<slug>` for each **published** post that person
+wrote — measured as precise: posts by other authors stay `HIT`. The enumerating query runs
+`overrideAccess: false` with `user: null` on purpose, which is where its draft-awareness comes
+from: an unpublished post has no prerendered HTML to invalidate, and asking as the public asks is
+what filters it out.
+
+**Deleting a team member deliberately falls back to site-wide.** `posts.author` is
+`ON DELETE SET NULL` and the constraint has already fired by the time `afterDelete` runs, so the
+same enumerating query would come back empty and the hook would confidently invalidate nothing.
+Nine lazy re-renders beats `/blog/<slug>` serving a deleted person's name until the next deploy.
+
+Site-wide is `revalidatePath('/', 'layout')`, measured to reach all nine routes.
 
 **There is deliberately no `revalidateTag` anywhere.** A tag only exists as a property of an
 `unstable_cache` entry, and the block reads in `src/blocks/sourcing.ts` are draft-aware — they
@@ -307,3 +367,28 @@ no `serverExternalPackages` entry is needed.
 **Do not run the seed at build time.** It is destructive, builds may have no database access,
 and every push — previews included — would wipe production data. Run it from a laptop against
 production environment variables, once.
+
+---
+
+## Known issues
+
+**`pnpm lint` — fixed, and worth knowing why.** As scaffolded it exited 2 without linting a
+single file. The obvious fix — declaring the missing `@eslint/eslintrc` — was tried and only
+moved the failure: it then crashed with `TypeError: Converting circular structure to JSON` inside
+eslintrc's config validator.
+
+The real cause was staler than a missing package. `eslint.config.mjs` used `FlatCompat` to pull
+in the legacy shareable names `next/core-web-vitals` and `next/typescript`, but
+**`eslint-config-next@16` exports flat configs directly** and peer-depends on ESLint ≥ 9. So
+FlatCompat resolved something the eslintrc schema rejected, and eslintrc then crashed trying to
+`JSON.stringify` its own validation error, because the plugin graph is circular.
+
+`eslint.config.mjs` now imports `eslint-config-next/core-web-vitals` and
+`eslint-config-next/typescript` directly. `@eslint/eslintrc` was removed again — the correct fix
+needed **no new dependency at all**. `pnpm lint` reports zero errors and zero warnings.
+
+**One dev-only console error on `/admin`.** A cold `/admin` load under `pnpm dev` can log
+`Failed to execute 'measure' on 'Performance': '​Page' cannot have a negative time stamp`. It
+comes from `flushComponentPerformance` in Next's bundled `react-server-dom-turbopack` — React's
+own RSC performance-track instrumentation, which is `__DEV__`-gated. It does not appear under
+`pnpm build && pnpm start`, where the browser console on all nine routes and `/admin` is clean.

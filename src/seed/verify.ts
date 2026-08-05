@@ -46,17 +46,17 @@ const check = (label: string, actual: unknown, expected: unknown): void => {
     failures.push(`${label}: expected ${e}, got ${a}`)
   }
 
-  // eslint-disable-next-line no-console
+   
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label} = ${a}${ok ? '' : ` (expected ${e})`}`)
 }
 
 const note = (line: string): void => {
-  // eslint-disable-next-line no-console
+   
   console.log(`      ${line}`)
 }
 
 const heading = (line: string): void => {
-  // eslint-disable-next-line no-console
+   
   console.log(`\n== ${line} ==`)
 }
 
@@ -472,12 +472,12 @@ check(
 heading('result')
 
 if (failures.length > 0) {
-  // eslint-disable-next-line no-console
+   
   console.error(`${failures.length} check(s) failed:\n${failures.map((f) => `  - ${f}`).join('\n')}`)
   await payload.destroy()
   process.exit(1)
 }
 
-// eslint-disable-next-line no-console
+ 
 console.log('all checks passed')
 await payload.destroy()

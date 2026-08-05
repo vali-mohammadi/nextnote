@@ -803,7 +803,7 @@ export interface Enquiry {
 export interface User {
   id: number;
   /**
-   * Byline shown on posts.
+   * Who this login belongs to. Shown in /admin only — not a public byline.
    */
   name?: string | null;
   updatedAt: string;

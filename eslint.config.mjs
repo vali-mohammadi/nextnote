@@ -1,16 +1,20 @@
-import { dirname } from 'path'
-import { fileURLToPath } from 'url'
-import { FlatCompat } from '@eslint/eslintrc'
+import nextCoreWebVitals from 'eslint-config-next/core-web-vitals'
+import nextTypescript from 'eslint-config-next/typescript'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = dirname(__filename)
-
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-})
-
+/**
+ * The scaffold shipped this file using `FlatCompat` from `@eslint/eslintrc` to pull in the
+ * legacy shareable names `next/core-web-vitals` and `next/typescript`. That has not worked
+ * since Next 16: `eslint-config-next@16` exports flat configs directly and peer-depends on
+ * ESLint >= 9, so FlatCompat resolved something the eslintrc schema rejected, and eslintrc
+ * then crashed trying to JSON.stringify the validation error (the plugin graph is circular).
+ * The symptom was `pnpm lint` exiting 2 before linting a single file.
+ *
+ * Importing the flat configs directly fixes it and removes the need for `@eslint/eslintrc`
+ * entirely.
+ */
 const eslintConfig = [
-  ...compat.extends('next/core-web-vitals', 'next/typescript'),
+  ...nextCoreWebVitals,
+  ...nextTypescript,
   {
     rules: {
       '@typescript-eslint/ban-ts-comment': 'warn',
@@ -31,7 +35,12 @@ const eslintConfig = [
     },
   },
   {
-    ignores: ['.next/', 'src/payload-types.ts', 'src/payload-generated-schema.ts'],
+    ignores: [
+      '.next/',
+      'src/payload-types.ts',
+      'src/payload-generated-schema.ts',
+      'src/app/(payload)/admin/importMap.js',
+    ],
   },
 ]
 

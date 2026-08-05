@@ -101,7 +101,7 @@ const slugify = (value: string): string =>
     .replace(/[\s_]+/g, '-')
 
 const log = (message: string): void => {
-  // eslint-disable-next-line no-console
+   
   console.log(`[seed] ${message}`)
 }
 

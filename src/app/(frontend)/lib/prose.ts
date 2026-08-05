@@ -14,10 +14,17 @@
  * `<RichText>` also applies its own hand-written prose constant, whose arbitrary
  * descendant variants (`[&_p]:mt-4`) carry specificity `(0,1,1)` against the plugin's
  * `:where()`-wrapped `(0,1,0)`. So for the dozen elements that constant covers, the
- * hand-written rules still win — and they already encode the same tokens, so the page
- * looks the same either way. That constant is a stopgap its own docblock marks for
- * replacement now the plugin is approved; `src/blocks/**` is not this ticket's to edit,
- * so the replacement is left as a one-line follow-up rather than done here.
+ * hand-written rules still win.
+ *
+ * ⚠️ This docblock used to call that constant "a stopgap" and "a one-line follow-up",
+ * on the assumption that both systems encode the same tokens and the page looks the same
+ * either way. **Ticket 17 measured it and that was wrong.** With `getComputedStyle` across
+ * 21 properties against the built CSS, **all thirteen element types differ** — body
+ * line-height 26.4 → 28px, `h2` loses its `--text-h2` clamp, the blockquote rule goes
+ * 1px → 4px, inline `code` loses its chip entirely. And `TwoColumnText`/`Faq` pass no
+ * `prose` class at all, so for them the constant is the only prose styling there is.
+ * It is load-bearing, not duplication. The full measurement is in `src/blocks/RichText.tsx`;
+ * do not delete it, and do not re-open this on the strength of "they look the same".
  *
  * `max-w-none` turns off the plugin's `65ch`: the site already has exactly one prose
  * measure (`--container-measure`, 42rem, via `<Measure>`), and two competing measures is
