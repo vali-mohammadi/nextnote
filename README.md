@@ -1,67 +1,250 @@
-# Payload Blank Template
+# nextnote
 
-This template comes configured with the bare minimum to get started on anything you need.
+A Next.js + Payload CMS 3 agency website, built as a working POC. The fictional studio is
+**Halyard** — a brand, product and digital strategy studio.
 
-## Quick start
+Payload runs *inside* the Next.js App Router. The `(payload)` and `(frontend)` route groups
+share one application: the admin panel lives at `/admin`, the public site at `/`. The database
+is SQLite, deliberately — no Docker, no Atlas, no infrastructure to stand up.
 
-This template can be deployed directly from our Cloud hosting and it will setup MongoDB and cloud S3 object storage for media.
+- **Next** 16.2.6 · **React** 19.2.6 · **Payload** 3.87.0 · **Tailwind** 4.3.3 (CSS-first)
+- Database: `@payloadcms/db-sqlite` (libSQL — no native build step)
+- Media: local disk. See [Deploying on Vercel](#deploying-on-vercel) for the Blob swap.
 
-## Quick Start - local setup
+---
 
-To spin up this template locally, follow these steps:
+## Running it
 
-### Clone
+**Requires** Node ≥ 20.9 and pnpm.
 
-After you click the `Deploy` button above, you'll want to have standalone copy of this repo on your machine. If you've already cloned this repo, skip to [Development](#development).
+```bash
+pnpm install
+cp .env.example .env
+```
 
-### Development
+`.env` needs two keys. Note the database key is **`DATABASE_URL`** — `DATABASE_URI` was the
+name earlier in Payload 3.x and is now *silently ignored*, which fails without an error.
 
-1. First [clone the repo](#clone) if you have not done so already
-2. `cd my-project && cp .env.example .env` to copy the example environment variables. You'll need to add the `MONGODB_URL` from your Cloud project to your `.env` if you want to use S3 storage and the MongoDB database that was created for you.
+```
+DATABASE_URL=file:./nextnote.db
+PAYLOAD_SECRET=<any long random string>
+```
 
-3. `pnpm install && pnpm dev` to install dependencies and start the dev server
-4. open `http://localhost:3000` to open the app in your browser
+Then:
 
-That's it! Changes made in `./src` will be reflected in your app. Follow the on-screen instructions to login and create your first admin user. Then check out [Production](#production) once you're ready to build and serve your app, and [Deployment](#deployment) when you're ready to go live.
+```bash
+pnpm dev
+```
 
-#### Docker (Optional)
+Open <http://localhost:3000/admin> and follow the prompt to create the first admin user.
 
-If you prefer to use Docker for local development instead of a local MongoDB instance, the provided docker-compose.yml file can be used.
+### Seeding
 
-To do so, follow these steps:
+```bash
+pnpm seed
+```
 
-- Modify the `MONGODB_URL` in your `.env` file to `mongodb://127.0.0.1/<dbname>`
-- Modify the `docker-compose.yml` file's `MONGODB_URL` to match the above `<dbname>`
-- Run `docker-compose up` to start the database, optionally pass `-d` to run in the background.
+> **This drops every table and recreates them.** It is destructive by design — that is what
+> makes it idempotent. Run it as many times as you like; it produces byte-identical output
+> every time, including the generated images and the document ids.
 
-## How it works
+Seeds 18 media, 6 services, 5 team members, 5 case studies (4 published plus one **draft**, so
+Draft Mode is testable), 3 blog posts, 4 testimonials, and 4 block-composed pages. The seeded
+admin login is `dev@payloadcms.com` / `halyard-dev` (override with `SEED_ADMIN_EMAIL` and
+`SEED_PASSWORD`).
 
-The Payload config is tailored specifically to the needs of most websites. It is pre-configured in the following ways:
+Placeholder images are generated locally as SVG gradients from the site's own palette — nothing
+is hotlinked from an image service. The generator is a pure function of a seed string, which is
+what makes reseeds reproducible. See `src/seed/placeholders.ts`.
 
-### Collections
+```bash
+npx payload run src/seed/verify.ts   # 49 read-only assertions against the seeded database
+```
 
-See the [Collections](https://payloadcms.com/docs/configuration/collections) docs for details on how to extend this functionality.
+### Scripts
 
-- #### Users (Authentication)
+| Script | What it does |
+| --- | --- |
+| `pnpm dev` | Dev server on :3000 |
+| `pnpm build` / `pnpm start` | Production build and serve |
+| `pnpm seed` | Drop, recreate and reseed the database |
+| `pnpm payload generate:types` | Regenerate `src/payload-types.ts` — **run after every schema change** |
+| `pnpm payload generate:importmap` | Regenerate the admin import map — needed when a field adds an admin component |
 
-  Users are auth-enabled collections that have access to the admin panel.
+---
 
-  For additional help, see the official [Auth Example](https://github.com/payloadcms/payload/tree/3.x/examples/auth) or the [Authentication](https://payloadcms.com/docs/authentication/overview#authentication-overview) docs.
+## The block system
 
-- #### Media
+The `pages` collection has a `layout` **blocks** field (under the *Content* tab). A page is an
+ordered list of blocks, and `/` is not hardcoded — it looks up the page with slug `home` and
+renders whatever blocks it contains. Editing it in `/admin` changes the homepage.
 
-  This is the uploads enabled collection. It features pre-configured sizes, focal point and manual resizing to help you manage your pictures.
+Nine block types live in `src/blocks/`, each as a directory holding its Payload config beside
+its React component:
 
-### Docker
+`hero` · `logoCloud` · `servicesGrid` · `caseStudyShowcase` · `testimonialSlider` ·
+`statsBand` · `twoColumnText` · `faq` · `ctaBand`
 
-Alternatively, you can use [Docker](https://www.docker.com) to spin up this template locally. To do so, follow these steps:
+### Three things worth knowing
 
-1. Follow [steps 1 and 2 from above](#development), the docker-compose file will automatically use the `.env` file in your project root
-1. Next run `docker-compose up`
-1. Follow [steps 4 and 5 from above](#development) to login and create your first admin user
+**The barrels are split on purpose.** `src/blocks/config.ts` exports the configs and is what
+`collections/Pages.ts` imports. `src/blocks/index.ts` exports the render surface. The Payload
+config must never import the latter — doing so pulls React and a `"use client"` module into the
+config's module graph.
 
-That's it! The Docker instance will help you get up and running quickly while also standardizing the development environment across your teams.
+**The renderer is exhaustive by type, not by convention.** `RenderBlocks` switches on the
+generated `blockType` discriminant, so adding a block config without a component is a *compile
+error*, not a silently blank section. The same holds for `variant` unions. There is no `any`,
+no `as`, and no index signature anywhere in `src/blocks`.
 
-## Questions
+**Three blocks have layout variants**, because three different homepage directions were all
+worth keeping:
 
-If you have any issues or questions, reach out to us on [Discord](https://discord.com/invite/payload) or start a [GitHub discussion](https://github.com/payloadcms/payload/discussions).
+| Block | Variants |
+| --- | --- |
+| `hero` | `centred` · `split` |
+| `servicesGrid` | `ledger` · `grid` |
+| `caseStudyShowcase` | `index` · `cards` |
+
+The other six are single-form on purpose. Variants are a licence to make a site inconsistent,
+so they exist only where a real design decision needed both options.
+
+### Curated or automatic
+
+`servicesGrid`, `caseStudyShowcase` and `testimonialSlider` each take an optional relationship
+list:
+
+- **Leave it empty** → the block queries the collection itself and shows everything, up to `limit`.
+- **Fill it in** → it shows exactly those documents, in that order.
+
+This also self-heals. Payload sets a deleted relationship to `NULL` rather than removing the
+row, so a curated list that loses a document degrades to its survivors instead of rendering a
+hole — and an emptied list falls back to showing everything.
+
+Sourcing is owned by the *block*, not the route, because automatic mode is a **query** and
+`depth` cannot express one. A block is therefore correct at any depth and merely cheaper at
+`depth: 2`, which is what the routes fetch at.
+
+### Adding a tenth block
+
+1. Create `src/blocks/MyBlock/config.ts` (set `interfaceName` so the generated type is named)
+   and `src/blocks/MyBlock/Component.tsx`.
+2. Add the config to `layoutBlocks` in `src/blocks/config.ts`.
+3. Run `pnpm payload generate:types`. **The build now fails** — `RenderBlocks` has no case for
+   it. That failure is the feature.
+4. Add the case in `src/blocks/RenderBlocks.tsx`.
+
+Keep the block slug short. Payload enforces a 63-character limit on generated identifiers as a
+hard crash at startup, and the longest one here is already 49 characters — on an *index* name,
+which is tighter than the table names suggest.
+
+---
+
+## Drafts and live preview
+
+<!-- TODO(ticket 14): fill in from the drafts/live-preview implementation —
+     the preview and exit-preview route paths, where admin.livePreview and the per-collection
+     admin.preview functions are configured, how routes read draft mode, and the file paths of
+     the afterChange/afterDelete revalidation hooks with their route mapping. -->
+
+Two facts already settled and worth stating here:
+
+**Anonymous requests cannot see drafts.** The access rule returns a `Where` constraint
+(`_status: 'published'`) rather than `false`, so an anonymous read *filters* to published
+content instead of 403-ing — and the same rule covers both the live table and the version table
+when a query runs with `draft: true`. See `src/access/publishedOrAuthenticated.ts`.
+
+**Never call the Local API without `overrideAccess: false`.** It defaults to `true`, which
+bypasses access control entirely. Pass the real `user` from `payload.auth()`. In particular, do
+*not* copy the `overrideAccess: isDraftMode` pattern from Payload's docs and website template —
+it makes the `__prerender_bypass` cookie sufficient to read everything, and that cookie has no
+user binding and no expiry tied to the session.
+
+---
+
+## Deploying on Vercel
+
+Not done here — SQLite and local-disk media are deliberate for a zero-infrastructure POC. This
+is what would change.
+
+### 1. Database → Postgres
+
+Swap `@payloadcms/db-sqlite` for **`@payloadcms/db-postgres`** and provision Neon from the
+Vercel Marketplace (`vercel install neon`), which injects `DATABASE_URL` (pooled) and
+`DATABASE_URL_UNPOOLED`.
+
+```ts
+import { postgresAdapter } from '@payloadcms/db-postgres'
+
+db: postgresAdapter({
+  pool: { connectionString: process.env.DATABASE_URL },
+})
+```
+
+**Avoid `@payloadcms/db-vercel-postgres`** despite the name. It depends on `@vercel/postgres`,
+which npm marks deprecated in favour of Marketplace integrations. Payload's own
+`with-vercel-postgres` template is stale in this respect. Also note Vercel Postgres is no longer
+a first-party product; databases come from the Marketplace.
+
+Use the **pooled** `DATABASE_URL` for the serverless runtime and the unpooled one only for
+migrations.
+
+**Migrations.** Locally this project runs Drizzle in `push` mode with no `src/migrations`, which
+is correct for a POC and explicitly not to be mixed with generated migrations on the same
+database. Postgres needs real migrations, generated from scratch since SQL is not portable
+across dialects:
+
+```bash
+pnpm payload migrate:create initial
+```
+
+Then set the Vercel Build Command to run them first — e.g. a `"ci": "payload migrate && pnpm build"`
+script. Don't use `prodMigrations`; Payload warns it slows cold starts.
+
+### 2. Media → Vercel Blob
+
+```bash
+pnpm add @payloadcms/storage-vercel-blob
+```
+
+```ts
+plugins: [
+  vercelBlobStorage({
+    collections: { media: true },
+    token: process.env.BLOB_READ_WRITE_TOKEN,
+    clientUploads: true,
+  }),
+]
+```
+
+No conditional is needed for local development: with `BLOB_READ_WRITE_TOKEN` unset the plugin
+disables itself and falls back to local disk. It also sets `disableLocalStorage` itself, so
+don't set it on the collection. The same guidance is in a TODO comment at the top of
+`src/collections/Media.ts`.
+
+### 3. The 4.5 MB limit, and why `clientUploads` is not optional
+
+A Vercel Function's **request body is capped at 4.5 MB**. Exceed it and the platform returns
+`413 FUNCTION_PAYLOAD_TOO_LARGE` *before any Payload code runs* — so no amount of server-side
+configuration helps.
+
+`clientUploads: true` removes the upload from that path entirely. The admin form drops the
+`File` and substitutes a small JSON metadata string; the browser requests a short-lived client
+token from a Payload endpoint, then `PUT`s the bytes **straight from the browser to Blob**. Only
+metadata ever crosses the capped boundary.
+
+Two consequences worth knowing. Payload then **fetches the object back server-side**, so
+`imageSizes` and `sharp` still run — function memory and duration become the real ceiling, not
+the 4.5 MB cap. And the token-minting route is gated by the plugin's own `access`, which
+defaults to "any logged-in user" rather than the collection's `create` rule — narrow it if that
+matters.
+
+### 4. Build and runtime
+
+Nothing to configure. Vercel's default Node satisfies Payload's `engines`, and `withPayload`
+already injects `sharp`, `libsql`, `graphql`, `drizzle-kit` and `pino` as external packages, so
+no `serverExternalPackages` entry is needed.
+
+**Do not run the seed at build time.** It is destructive, builds may have no database access,
+and every push — previews included — would wipe production data. Run it from a laptop against
+production environment variables, once.

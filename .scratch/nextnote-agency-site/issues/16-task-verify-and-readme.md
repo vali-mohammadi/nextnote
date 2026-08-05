@@ -28,6 +28,18 @@ Then the README:
 
 Keep it short. When this closes, the map's destination is reached.
 
+## The README is already drafted — finish it, don't rewrite it
+
+`README.md` was written by the orchestrating session (which had reconciled every ticket and so had the fullest view) and replaces the scaffold's MongoDB boilerplate. **Three of the brief's four required sections are complete**: how to run it, the block system, and the Vercel deployment delta.
+
+**What you must do:**
+
+1. **Fill the one marked gap.** There is an explicit `<!-- TODO(ticket 14) -->` in the *Drafts and live preview* section. Complete it from ticket 14's answer: the preview and exit-preview route paths, where `admin.livePreview` and the per-collection `admin.preview` functions are configured, how routes read draft mode, and the revalidation hook file paths with their route mapping. Then **delete the TODO comment**.
+2. **Fact-check every claim against the finished code**, don't assume. It was written partly ahead of tickets 13 and 14, so specifics may have drifted — the `pnpm seed` counts, the script table, the "adding a tenth block" steps, and the claim that `/` is not hardcoded are all falsifiable. Correct anything stale.
+3. **Add `/contact`'s `enquiries` collection** to whatever section fits — it is a scope addition the README currently does not mention at all.
+4. Decide whether to add a `verify:seed` script to `package.json` for `src/seed/verify.ts` and document it if so.
+5. Resolve or document the broken `pnpm lint` (see above) — the README should not silently ship a broken script.
+
 ## Carried in from research
 
 From [On-demand revalidation from afterChange hooks](04-research-revalidation-from-hooks.md):
@@ -43,4 +55,10 @@ From [Tailwind alongside the Payload admin panel](05-research-tailwind-payload-a
 From [Block configs and the typed renderer contract](11-task-blocks-schema-renderer-contract.md):
 
 - **`pnpm lint` is broken, and it is pre-existing** — `eslint.config.mjs` imports `@eslint/eslintrc`, which the scaffold never installed. Not one of the brief's five gates, but shipping a deliverable whose lint script throws is sloppy. The fix is a one-line devDependency, which is a **dependency addition and therefore needs the user's approval** — ask, don't just install. If they decline, say so in the README rather than leaving it silently broken.
+From [Idempotent seed](15-task-seed-with-svg-placeholders.md), resolved:
+
+- **`src/seed/verify.ts` already exists and is reusable as your gate** — 49 read-only assertions, exits 1 on failure. Run it with `npx payload run src/seed/verify.ts`. It is deliberately **not** in `package.json`; adding a `verify:seed` script is your call.
+- Gate 2 is already green and was measured four times, including once independently by the orchestrating session. Your job is to confirm it still holds **after** ticket 14 adds revalidation hooks — that is the change most likely to break it.
+- Admin login: `dev@payloadcms.com` / `halyard-dev`.
+
 - Schema is at 62 tables / 241 indexes with the longest identifier at **49 of 63** — worth re-checking if anything later adds a deeply nested field, since the guard is a hard crash at init, not a warning.
