@@ -28,6 +28,7 @@ name earlier in Payload 3.x and is now *silently ignored*, which fails without a
 ```
 DATABASE_URL=file:./nextnote.db
 PAYLOAD_SECRET=<any long random string>
+PREVIEW_SECRET=<any long random string>
 ```
 
 Then:
@@ -140,14 +141,72 @@ which is tighter than the table names suggest.
 
 ---
 
+## Routes
+
+`/` · `/services` · `/services/[slug]` · `/work` · `/work/[slug]` · `/about` · `/blog` ·
+`/blog/[slug]` · `/contact`
+
+Every one is prerendered — static, or SSG via `generateStaticParams`. None is server-rendered on
+demand. The only dynamic routes in the build are the admin panel, the API, and the two preview
+handlers, all of which must be.
+
+Pages are fetched at `depth: 2`. `/about` and `/contact` are hybrids: they render their page's
+blocks *and* a section the route supplies directly — `/about` reads the `team` collection, which
+has no block of its own. Only the homepage is required to be entirely block-composed.
+
+**`/contact` has a working form.** It posts through a server action into an `enquiries`
+collection (`src/collections/Enquiries.ts`), validated server-side, and submissions are readable
+in `/admin`. Anyone may create one; only authenticated users can read them — an anonymous
+`GET /api/enquiries` returns 403. This is one collection beyond the original data model, added
+deliberately so the contact page does something real rather than printing an email address.
+
+---
+
 ## Drafts and live preview
 
-<!-- TODO(ticket 14): fill in from the drafts/live-preview implementation —
-     the preview and exit-preview route paths, where admin.livePreview and the per-collection
-     admin.preview functions are configured, how routes read draft mode, and the file paths of
-     the afterChange/afterDelete revalidation hooks with their route mapping. -->
+`pages`, `posts` and `caseStudies` have drafts and versions enabled. The seed includes one
+**draft case study** (`sundgren`) specifically so the flow is testable.
 
-Two facts already settled and worth stating here:
+| Concern | Where |
+| --- | --- |
+| Enter draft mode | `src/app/(frontend)/next/preview/route.ts` — `GET /next/preview?path=…&previewSecret=…` |
+| Leave draft mode | `src/app/(frontend)/next/exit-preview/route.ts` — 307 back to `/` |
+| Document → URL, one source | `src/collections/paths.ts` (`documentPath`, `indexPath`, `generatePreviewPath`) |
+| `livePreview.url` + `preview` | `src/collections/{Pages,Posts,CaseStudies}.ts` |
+| Breakpoints (375 / 768 / 1440) | `src/payload.config.ts` → `admin.livePreview`, shallow-merged into each collection |
+| Revalidation hooks | `src/hooks/revalidate.ts` |
+| Refresh listener + draft banner | `src/app/(frontend)/lib/{LivePreviewListener,PreviewBanner}.tsx` |
+
+`services` deliberately has neither `livePreview` nor `preview`: with no drafts there is nothing
+to preview, since every save is already live.
+
+The preview route requires **both** `PREVIEW_SECRET` and a real Payload session, and rejects any
+redirect target that isn't a relative path — including protocol-relative `//evil.com`, which a
+naive `startsWith('/')` check would let through. The exit route is triggered from a `<form>`,
+never a `<Link>`: prefetch would clear the cookie on hover.
+
+### Revalidation
+
+`afterChange` and `afterDelete` hooks call `revalidatePath` directly. That works because an admin
+save is a `PATCH` to Payload's REST route handler, which Next supports as a call site — but it
+does **not** work outside an HTTP request, which is why every seed write passes
+`context: { disableRevalidate: true }`. A hook that ignores that flag breaks `pnpm seed`.
+
+Hooks gate on `doc._status === 'published'`, so a draft-only save never touches the public route.
+Unpublishing, deleting, and **changing a slug** all revalidate the *old* path as well as the new
+one. Documents that only ever appear inside a block (testimonials, for instance) revalidate
+site-wide via `revalidatePath('/', 'layout')`, which was measured to reach all nine routes.
+
+**There is deliberately no `revalidateTag` anywhere.** A tag only exists as a property of an
+`unstable_cache` entry, and the block reads in `src/blocks/sourcing.ts` are draft-aware — they
+take `draft` and a real `user`, so they must not be cached across requests. A tag-based hook on
+an uncached read is a hook that logs success and invalidates nothing.
+
+> Gate this on a real build. Under `pnpm dev` there is no Full Route Cache to invalidate, so
+> "republishing updates the route" passes trivially while proving nothing. Test with
+> `pnpm build && pnpm start` and watch `x-nextjs-cache`.
+
+### Two security facts worth stating
 
 **Anonymous requests cannot see drafts.** The access rule returns a `Where` constraint
 (`_status: 'published'`) rather than `false`, so an anonymous read *filters* to published

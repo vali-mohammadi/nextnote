@@ -34,9 +34,11 @@ Keep it short. When this closes, the map's destination is reached.
 
 **What you must do:**
 
-1. **Fill the one marked gap.** There is an explicit `<!-- TODO(ticket 14) -->` in the *Drafts and live preview* section. Complete it from ticket 14's answer: the preview and exit-preview route paths, where `admin.livePreview` and the per-collection `admin.preview` functions are configured, how routes read draft mode, and the revalidation hook file paths with their route mapping. Then **delete the TODO comment**.
-2. **Fact-check every claim against the finished code**, don't assume. It was written partly ahead of tickets 13 and 14, so specifics may have drifted — the `pnpm seed` counts, the script table, the "adding a tenth block" steps, and the claim that `/` is not hardcoded are all falsifiable. Correct anything stale.
-3. **Add `/contact`'s `enquiries` collection** to whatever section fits — it is a scope addition the README currently does not mention at all.
+**Update:** the TODO gap has since been filled and a *Routes* section added covering `/contact` and the `enquiries` collection. **All four of the brief's required sections are now drafted.** What remains for you:
+
+1. **Fact-check every claim against the finished code** — do not assume. Parts were written ahead of tickets 13, 14 and 17, so specifics may have drifted. Falsifiable claims to check specifically: the `pnpm seed` counts, the script table, the "adding a tenth block" steps, the claim that `/` is not hardcoded, the route/prerender description, and the whole revalidation description. Correct anything stale.
+2. **Re-check the `team` revalidation description after ticket 17**, which extends team members' reach from `/about` to the blog bylines.
+3. Add the **byline** to whatever the README says about posts, once ticket 17 lands.
 4. Decide whether to add a `verify:seed` script to `package.json` for `src/seed/verify.ts` and document it if so.
 5. Resolve or document the broken `pnpm lint` (see above) — the README should not silently ship a broken script.
 
