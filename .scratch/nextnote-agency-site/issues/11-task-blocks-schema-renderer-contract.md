@@ -35,4 +35,20 @@ From [Visual direction & brand invention](07-prototype-visual-direction.md):
 - **Three blocks carry a `variant` field; the other six do not.** `hero` → `centred | split`, `servicesGrid` → `ledger | grid`, `caseStudyShowcase` → `index | cards`. Six variant components total.
 - **The variant union must be exhaustive too.** The same discriminated-union discipline that makes a missing block component a type error should make a missing *variant* branch a type error. A `variant` field typed as a string union with a `switch` that has no `default` fallthrough is the shape to aim for — do not reach for a lookup object with an index signature, which silently accepts anything.
 - The prototype at [prototypes/07-visual-direction.html](../prototypes/07-visual-direction.html) is the reference for all six treatments. Read the markup rather than reinventing the layouts — the token names in its `@theme` block match ticket 12's.
+
+## Carried in from the completed build
+
+From [Collections, globals, access control](10-task-collections-globals-access.md), resolved:
+
+- **The `layout` blocks field does not exist yet — you must add it.** An empty `blocks: []` was tried and it **silently breaks every `pages` document view** in `/admin`: it passes `buildConfig`, `generate:types` and the schema push, then throws `TypeError: Cannot read properties of undefined (reading 'map')`, while routes still return 200. Cause, read from 3.87.0 source: `createClientField` only copies `blocks` when `blocks?.length` is truthy, so the client field carries neither `blocks` nor `blockReferences`, and `buildClientFieldSchemaMap`'s `traverseFields` then does `(field.blockReferences ?? field.blocks).map(...)`. **`src/collections/Pages.ts` has a `TODO(ticket 11)` with the exact tab+field snippet** — add the `Content` tab **before** the `seo` tab.
+- **Shared field shapes are already built and waiting, unused**: `sectionHeadingFields`, `linkGroup`/`linkArray`, and `metricArray` in `src/fields/`. Use them; do not redeclare.
+- **`caseStudies` has the camelCase slug `'caseStudies'`** (so `/api/caseStudies`) and the generated type is `CaseStudy` singular.
+- Schema currently sits at 30 tables / 130 indexes, longest identifier `_case_studies_v_version_results` at 31 of 63 — plenty of headroom for the nine block tables.
+
+From [Design system and layout shell](12-task-design-system-layout-shell.md), resolved:
+
+- **Primitives exist**: `Container`, `Section`, `Text`, `Button`, `Icon`, `Header`, `Footer`, plus `cn`, all exported from `src/components/`. Read that directory before writing a single block component.
+- **`src/app/(frontend)/page.tsx` is a temporary primitives showcase and it is yours to replace.** It was built only from the primitives and demonstrates the split hero, ledger services, index rows and statement CTA — **read it as the worked example** for the four treatments the prototype defined.
+- **`cn` is a plain join, not `tailwind-merge`.** Overriding a variant's colour via `className` will silently collide rather than win. Pass variant props instead. `Button`/`Link` gained a fourth `nav` variant beyond the briefed accent+ghost for exactly this reason.
+- `Icon` declares `ICON_NAMES`/`IconName` **locally**. Now that `payload-types.ts` exists, **assert that union agrees with the generated `services.icon` type** rather than leaving two hand-maintained lists to drift.
 - Column and bound-parameter limits are a non-issue here (9 blocks × 3 versioned collections ≈ 107 tables, widest 13 columns, against a 2000-column ceiling). Do **not** reach for `blocksAsJSON: true` — it is a D1 workaround and it kills in-block querying.

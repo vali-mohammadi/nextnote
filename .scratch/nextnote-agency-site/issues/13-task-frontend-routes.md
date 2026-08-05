@@ -27,4 +27,11 @@ Verify every route renders with no console errors — verification gate 3.
 
 - **Rich text styling is an open dependency question.** `@tailwindcss/typography` is the obvious way to style Lexical output, but it is not in the blank template and so needs the user's sign-off per the map's Notes (see the map's Dependency queue). Ask before installing; hand-written prose styles against the `@theme` tokens are the fallback.
 - **No `export const dynamic` or `revalidate` on any route.** [Draft Mode + live preview wiring](03-research-draft-mode-live-preview.md) established that draft mode does *not* force dynamic rendering, so `generateStaticParams` plus on-demand `revalidatePath` is the whole story. Correspondingly, keep any `await headers()` **inside** an `if (isDraft)` branch — at top level it silently makes every route dynamic and quietly destroys the static build that gate 4 is meant to prove.
-- **Never call `payload.find` without `overrideAccess: false`.** It defaults to `true`, which bypasses access control and leaks drafts. Thread the real `user` from `payload.auth()`.
+- **Never call `payload.find` without `overrideAccess: false`.** It defaults to `true`, which bypasses access control and leaks drafts. Thread the real `user` from `payload.auth()`. Ticket 10 measured this leak and wrote the required call shape as a docblock in `src/access/publishedOrAuthenticated.ts` — read it.
+
+From [Design system and layout shell](12-task-design-system-layout-shell.md), resolved:
+
+- **Your `Header`/`Footer` wiring is two literals.** `HEADER` and `FOOTER` in `src/app/(frontend)/layout.tsx`, both marked `TODO(ticket 13)`. No component file changes needed — replace the literals with real global fetches. Note the generated `footer` global uses `navItems` with `type: 'custom' | 'reference'`, so it is a real transform, not a pass-through.
+- **`@tailwindcss/typography` is still NOT installed** and remains in the map's dependency queue. **Ask the user before reaching for `prose`** — hand-written prose styles against the `@theme` tokens are the recorded fallback.
+- `src/app/(frontend)/page.tsx` was a temporary showcase that ticket 11 replaces with the real block-composed homepage; do not treat whatever is there as final.
+- `Button`/`Link` has four variants (accent, ghost, quiet, nav). `cn` is a plain join, so pass variant props rather than overriding colour via `className`.

@@ -1,0 +1,46 @@
+/**
+ * The design system's public surface. Import from `@/components`, e.g.
+ *
+ *   import { Section, Heading, Eyebrow, Lede, Link } from '@/components'
+ *
+ * Every primitive here is a server component. Nothing in this directory carries
+ * a `"use client"` directive, and the mobile nav is a native <details> so it
+ * stays that way — if a block needs interactivity, wrap a primitive in your own
+ * client component rather than making a primitive client-side.
+ *
+ * Design tokens are NOT re-exported here: they live in
+ * `src/app/(frontend)/globals.css` as Tailwind theme variables and are consumed
+ * as utility classes. Never hardcode a hex value in a component.
+ */
+
+export { Button, buttonClassName, Link } from './Button'
+export type { ButtonProps, ButtonSize, ButtonVariant, LinkProps } from './Button'
+
+export { cn } from './cn'
+export type { ClassValue } from './cn'
+
+export { Container, Measure } from './Container'
+export type { ContainerProps, ContainerWidth, MeasureProps } from './Container'
+
+export { Footer } from './Footer'
+export type { FooterColumn, FooterLink, FooterProps } from './Footer'
+
+export { Header } from './Header'
+export type { HeaderNavItem, HeaderProps } from './Header'
+
+export { Icon, ICON_NAMES } from './Icon'
+export type { IconName, IconProps } from './Icon'
+
+export { Section } from './Section'
+export type { SectionProps, SectionSpacing } from './Section'
+
+export { Accent, Body, Eyebrow, Heading, Lede } from './Text'
+export type {
+  AccentProps,
+  BodyProps,
+  EyebrowProps,
+  HeadingLevel,
+  HeadingProps,
+  HeadingSize,
+  LedeProps,
+} from './Text'

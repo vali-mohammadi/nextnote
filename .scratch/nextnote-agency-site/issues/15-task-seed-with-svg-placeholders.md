@@ -49,3 +49,10 @@ From [Visual direction & brand invention](07-prototype-visual-direction.md) — 
 - Seeded names already established in the prototype, worth staying consistent with: clients **Ostgard** (industrial), **Northwind** (fintech), **Harbor** (logistics), **Meridian** (healthtech); services **Positioning, Naming, Brand identity, Product design, Design systems, Websites**.
 - The three ~500-word posts must be **actual prose in this voice** — a Plainspoken studio publishing lorem ipsum would be self-refuting.
 - SVG gradient placeholders should use the settled palette (ink surfaces + signal red), not arbitrary colours.
+
+From [Collections, globals, access control](10-task-collections-globals-access.md), resolved — two observed traps:
+
+- **`payload.create` will not typecheck without an explicit `slug`.** It is `required: true` and filled by a `beforeValidate` hook at runtime, which the types don't know. Pass slugs explicitly rather than relying on the hook.
+- **Schema push is not concurrency-safe.** A second process calling `getPayload` while `next dev` held a freshly-changed schema died with `SQLITE_ERROR: index payload_locked_documents_rels_order_idx already exists` — a drizzle-kit diff bug, *not* a lock, so `busyTimeout` does not help it. It stopped recurring once the schema settled. Another reason to run the seed with `PAYLOAD_DROP_DATABASE=true`, and not to run it against a live `next dev` mid-schema-change.
+- `caseStudies` is the camelCase collection slug; the generated type is `CaseStudy`.
+- **Editorial copy may already be drafted** at `.scratch/nextnote-agency-site/seed-copy/` — check there before writing prose from scratch.
