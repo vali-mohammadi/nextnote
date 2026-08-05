@@ -39,29 +39,35 @@ positioning line *"You already have the thing. We make it legible."*
    `team.headshot` and the five `logoCloud.logos` rows.
 2. **users** — three rows whose `name` matches the `author` values in `posts.md`: Maren Thygesen,
    Halima Sarr, Frankie Doyle. `posts.author` relates to `users`, not `team`, so those three people
-   need a row in each collection.
+   need a row in each collection. The seed adds a fourth, `dev@payloadcms.com`, as the admin-panel
+   login; it authors nothing.
 3. **services** — before case studies, which reference them.
 4. **caseStudies** — `relatedServices` is given as service **titles**; resolve by title or slug.
 5. **testimonials** — `relatedCaseStudy` is given as a case study **slug**.
 6. **team**, then **pages**, then the globals.
 
-`servicesGrid.services`, `caseStudyShowcase.caseStudies` and `testimonialSlider.testimonials` are
-deliberately left **empty** on every page, which under the hybrid schema means "pull everything
-automatically up to `limit`". That exercises the auto path and self-heals if a document is deleted.
+`servicesGrid.services` and `testimonialSlider.testimonials` are deliberately left **empty** on
+every page, which under the hybrid schema means "pull everything automatically up to `limit`". That
+exercises the auto path and self-heals if a document is deleted.
+`caseStudyShowcase.caseStudies` is **curated on the home page** and empty on the services page, so
+the seed exercises both halves — see the correction below.
 
-## Four things the seed ticket has to reconcile
+## Four things the seed ticket has to reconcile — as reconciled by ticket 15
 
-1. **`hero.heading` cannot express the red accent word.** It is a plain textarea, so the
-   prototype's signal-red `legible` has no field to live in. Every heading in `pages.md` is written
-   so the **final line** is the accent-worthy one. Either the hero renderer accents the last line by
-   convention, or the accent is dropped and the copy still reads. Do not add a field for it.
-2. **There is no `team` block.** The five `team` records have nowhere to render inside `pages.layout`.
-   The About route needs to read `team` directly, or the bios go unused.
-3. **Invented figures that later tickets must reuse rather than re-invent:** the £60,000–£180,000
+1. **`hero.heading` expresses the accent with an `*asterisk*` marker, not by position.**
+   ~~Every heading is written so the final line is the accent-worthy one.~~ Ticket 11 shipped a
+   different convention: `src/blocks/text.tsx` splits `hero.heading` and `ctaBand.heading` on real
+   newlines for line breaks and on one asterisk-wrapped run for the accent. `pages.md` has been
+   corrected to carry the markers inline. Still no schema field, as required.
+2. **There is no `team` block.** Still true, and still ticket 13's to solve — the five `team`
+   records have nowhere to render inside `pages.layout`. The seed creates all five anyway, each
+   with a headshot upload, so the About route can read `team` directly. No tenth block was added.
+3. **All seeded, so they are now facts in the database rather than proposals.** Invented figures
+   that later tickets must reuse rather than re-invent: the £60,000–£180,000
    fee range, the StatsBand numbers (118 engagements, 11 days, 41,000 words, 3 in 5 returning), the
    About stats (5 people, 3 or 4 at once, 6 in 10 declined), the address Vester Voldgade 83, the
    email `hello@halyard.studio`, and three invented social URLs that point nowhere.
-4. **Invented names, now canon if this copy ships:** team members **Maren Thygesen**, **Wren Ashby**,
+4. **Invented names, now canon — the copy shipped:** team members **Maren Thygesen**, **Wren Ashby**,
    **Tobias Krag**, **Halima Sarr**, **Frankie Doyle**; testimonial authors **Henrik Dalgaard**,
    **Claire Nwosu**, **Rob Feeney**, **Asha Iyer**; and the fifth, draft-only client **Sundgren**
    (renewable energy). All fictional. The four published clients are the established Ostgard,

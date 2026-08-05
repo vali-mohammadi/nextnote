@@ -1,0 +1,386 @@
+/**
+ * The verification gate for the seed. `npx payload run src/seed/verify.ts`.
+ *
+ * Read-only. It asserts the four things the seed's idempotency requirement actually
+ * exists for, and prints the numbers rather than claiming them:
+ *
+ *   1. **No ghosts.** `find({ draft: true })` on `pages`, `posts` and `caseStudies`
+ *      returns exactly what was seeded, and the version tables carry no parentless rows.
+ *      This is the check that catches a `deleteMany`-only wipe: `_pages_v.parent_id` is
+ *      `ON DELETE SET NULL`, so a stranded version row stays `latest = 1` and shows up
+ *      here as an extra draft document with no live parent.
+ *   2. **Draft access.** The one draft case study is invisible to an anonymous read and
+ *      visible to an authenticated one.
+ *   3. **Media on disk.** Every `media` row's file exists, with its checksum, so two runs
+ *      can be compared byte for byte.
+ *   4. **Content is where the routes will look for it** — slugs, block coverage, the
+ *      curated relationship list, and both globals.
+ *
+ * It must never drop the database, so the flag is cleared defensively in case the
+ * environment inherited it from a seed run.
+ */
+
+delete process.env.PAYLOAD_DROP_DATABASE
+
+import config from '@payload-config'
+import crypto from 'node:crypto'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { getPayload } from 'payload'
+
+import { adminUser, seedPassword } from './copy/team'
+
+const failures: string[] = []
+
+const check = (label: string, actual: unknown, expected: unknown): void => {
+  const a = JSON.stringify(actual)
+  const e = JSON.stringify(expected)
+  const ok = a === e
+
+  if (!ok) {
+    failures.push(`${label}: expected ${e}, got ${a}`)
+  }
+
+  // eslint-disable-next-line no-console
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label} = ${a}${ok ? '' : ` (expected ${e})`}`)
+}
+
+const note = (line: string): void => {
+  // eslint-disable-next-line no-console
+  console.log(`      ${line}`)
+}
+
+const heading = (line: string): void => {
+  // eslint-disable-next-line no-console
+  console.log(`\n== ${line} ==`)
+}
+
+const payload = await getPayload({ config })
+
+/** Raw SQL, for the version-table facts the Local API cannot express. */
+const sql = async (query: string): Promise<Record<string, unknown>[]> => {
+  const db = payload.db as unknown as {
+    client: { execute: (q: string) => Promise<{ rows: Record<string, unknown>[] }> }
+  }
+
+  return (await db.client.execute(query)).rows
+}
+
+const scalar = async (query: string): Promise<number> => {
+  const rows = await sql(query)
+
+  return Number(Object.values(rows[0] ?? { n: 0 })[0])
+}
+
+// ----------------------------------------------------------------- 1. ghosts ---
+heading('1. no ghost drafts (the reason PAYLOAD_DROP_DATABASE is used)')
+
+const seeded = { caseStudies: 5, pages: 4, posts: 3 } as const
+const versionTable = {
+  caseStudies: '_case_studies_v',
+  pages: '_pages_v',
+  posts: '_posts_v',
+} as const
+
+for (const collection of ['pages', 'posts', 'caseStudies'] as const) {
+  const live = await payload.count({ collection })
+  const drafts = await payload.find({ collection, draft: true, limit: 0, pagination: false })
+  const table = versionTable[collection]
+
+  check(`${collection}: live rows`, live.totalDocs, seeded[collection])
+  check(`${collection}: find({ draft: true })`, drafts.totalDocs, seeded[collection])
+  check(`${collection}: ${table} rows with latest = 1`, await scalar(
+    `SELECT COUNT(*) FROM ${table} WHERE latest = 1`,
+  ), seeded[collection])
+  check(`${collection}: ${table} orphans (parent_id IS NULL)`, await scalar(
+    `SELECT COUNT(*) FROM ${table} WHERE parent_id IS NULL`,
+  ), 0)
+  check(`${collection}: ${table} rows pointing at a missing parent`, await scalar(
+    `SELECT COUNT(*) FROM ${table} v LEFT JOIN ${collection === 'caseStudies' ? 'case_studies' : collection} p ON p.id = v.parent_id WHERE p.id IS NULL`,
+  ), 0)
+}
+
+// -------------------------------------------------------- 2. draft visibility ---
+heading('2. the draft case study, anonymous vs authenticated')
+
+const anonymous = await payload.find({
+  collection: 'caseStudies',
+  depth: 0,
+  overrideAccess: false,
+  pagination: false,
+  user: null,
+})
+
+check('anonymous find: docs', anonymous.totalDocs, 4)
+check(
+  'anonymous find: slugs',
+  anonymous.docs.map((doc) => doc.slug).sort(),
+  ['harbor', 'meridian', 'northwind', 'ostgard'],
+)
+check(
+  'anonymous find: sundgren present',
+  anonymous.docs.some((doc) => doc.slug === 'sundgren'),
+  false,
+)
+
+const login = await payload.login({
+  collection: 'users',
+  data: { email: adminUser.email, password: seedPassword },
+})
+
+if (!login.user) {
+  throw new Error(`Could not log in as ${adminUser.email} — the seed's users row is missing.`)
+}
+
+const user = login.user
+
+const authenticated = await payload.find({
+  collection: 'caseStudies',
+  depth: 0,
+  draft: true,
+  overrideAccess: false,
+  pagination: false,
+  user,
+})
+
+check(`authenticated find (${user.email}): docs`, authenticated.totalDocs, 5)
+check(
+  'authenticated find: sundgren present',
+  authenticated.docs.some((doc) => doc.slug === 'sundgren'),
+  true,
+)
+check(
+  'authenticated find: sundgren _status',
+  authenticated.docs.find((doc) => doc.slug === 'sundgren')?._status,
+  'draft',
+)
+
+const sundgrenId = authenticated.docs.find((doc) => doc.slug === 'sundgren')?.id ?? -1
+let anonymousByIdThrew = false
+
+try {
+  await payload.findByID({
+    collection: 'caseStudies',
+    id: sundgrenId,
+    overrideAccess: false,
+    user: null,
+  })
+} catch {
+  anonymousByIdThrew = true
+}
+
+check('anonymous findByID on the draft is refused', anonymousByIdThrew, true)
+
+// ------------------------------------------------------------------ 3. media ---
+heading('3. media files on disk, with checksums')
+
+const staticDir = payload.collections.media?.config.upload?.staticDir ?? 'media'
+const uploadDir = path.isAbsolute(staticDir) ? staticDir : path.resolve(process.cwd(), staticDir)
+const mediaDocs = await payload.find({ collection: 'media', pagination: false, sort: 'filename' })
+
+check('media rows', mediaDocs.totalDocs, 18)
+
+let missing = 0
+
+for (const doc of mediaDocs.docs) {
+  const filename = doc.filename ?? ''
+  const file = path.join(uploadDir, filename)
+
+  try {
+    const bytes = await fs.readFile(file)
+    note(
+      `${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 16)}  ${filename}  ${doc.width}×${doc.height}  ${doc.url}`,
+    )
+  } catch {
+    missing += 1
+    note(`MISSING  ${filename}`)
+  }
+}
+
+check('media rows whose file is missing from disk', missing, 0)
+check(
+  'files in the upload directory',
+  (await fs.readdir(uploadDir)).filter((name) => name.endsWith('.svg')).length,
+  18,
+)
+check(
+  'media filenames carrying an auto-suffix (-1.svg etc.)',
+  mediaDocs.docs.filter((doc) => /-\d+\.svg$/.test(doc.filename ?? '')).length,
+  0,
+)
+
+// ---------------------------------------------------------------- 4. content ---
+heading('4. content the routes will look for')
+
+const pages = await payload.find({ collection: 'pages', depth: 0, pagination: false, sort: 'slug' })
+
+check(
+  'page slugs',
+  pages.docs.map((doc) => doc.slug),
+  ['about', 'contact', 'home', 'services'],
+)
+
+const home = pages.docs.find((doc) => doc.slug === 'home')
+
+check(
+  'home block order',
+  (home?.layout ?? []).map((block) => block.blockType),
+  [
+    'hero',
+    'statsBand',
+    'logoCloud',
+    'servicesGrid',
+    'caseStudyShowcase',
+    'testimonialSlider',
+    'twoColumnText',
+    'ctaBand',
+  ],
+)
+
+const blockTypes = new Set<string>()
+const variants: string[] = []
+
+for (const page of pages.docs) {
+  for (const block of page.layout ?? []) {
+    blockTypes.add(block.blockType)
+
+    if ('variant' in block) {
+      variants.push(`${block.blockType}:${block.variant}`)
+    }
+  }
+}
+
+check('distinct block types across all pages', [...blockTypes].sort(), [
+  'caseStudyShowcase',
+  'ctaBand',
+  'faq',
+  'hero',
+  'logoCloud',
+  'servicesGrid',
+  'statsBand',
+  'testimonialSlider',
+  'twoColumnText',
+])
+check('variant treatments seeded', [...new Set(variants)].sort(), [
+  'caseStudyShowcase:cards',
+  'caseStudyShowcase:index',
+  'hero:centred',
+  'hero:split',
+  'servicesGrid:grid',
+  'servicesGrid:ledger',
+])
+
+const showcases = pages.docs.flatMap((page) =>
+  (page.layout ?? []).filter(
+    (block): block is Extract<typeof block, { blockType: 'caseStudyShowcase' }> =>
+      block.blockType === 'caseStudyShowcase',
+  ),
+)
+
+check(
+  'caseStudyShowcase: one curated list and one automatic',
+  showcases.map((block) => (block.caseStudies ?? []).length).sort(),
+  [0, 4],
+)
+
+const accentHeadings = pages.docs.flatMap((page) =>
+  (page.layout ?? [])
+    .filter((block) => block.blockType === 'hero' || block.blockType === 'ctaBand')
+    .map((block) => ('heading' in block ? block.heading : '')),
+)
+
+check('hero + ctaBand headings', accentHeadings.length, 8)
+check(
+  'headings carrying an *accent* marker',
+  accentHeadings.filter((heading) => /\*[^*\n]+\*/.test(heading)).length,
+  7,
+)
+check(
+  'headings carrying a real newline',
+  accentHeadings.filter((heading) => heading.includes('\n')).length,
+  7,
+)
+
+for (const collection of ['services', 'team', 'testimonials'] as const) {
+  check(`${collection}: rows`, (await payload.count({ collection })).totalDocs, {
+    services: 6,
+    team: 5,
+    testimonials: 4,
+  }[collection])
+}
+
+const posts = await payload.find({ collection: 'posts', depth: 1, pagination: false })
+
+check(
+  'posts with a resolved users byline',
+  posts.docs.filter((doc) => typeof doc.author === 'object' && doc.author !== null).length,
+  3,
+)
+check(
+  'post word counts (content paragraphs joined)',
+  posts.docs.map((doc) =>
+    JSON.stringify(doc.content ?? {})
+      .split(/\\n|\s+/)
+      .filter((word) => /[a-z]/i.test(word)).length > 400,
+  ),
+  [true, true, true],
+)
+
+const caseStudies = await payload.find({ collection: 'caseStudies', depth: 0, draft: true, pagination: false })
+
+check(
+  'case studies with exactly three metrics',
+  caseStudies.docs.filter((doc) => doc.results.length === 3).length,
+  5,
+)
+check(
+  'case studies with related services',
+  caseStudies.docs.filter((doc) => (doc.relatedServices ?? []).length > 0).length,
+  5,
+)
+
+const testimonials = await payload.find({ collection: 'testimonials', depth: 0, pagination: false })
+
+check(
+  'testimonials linked to a case study',
+  testimonials.docs.filter((doc) => typeof doc.relatedCaseStudy === 'number').length,
+  4,
+)
+
+const team = await payload.find({ collection: 'team', depth: 0, pagination: false })
+
+check(
+  'team members with a headshot',
+  team.docs.filter((doc) => typeof doc.headshot === 'number').length,
+  5,
+)
+
+const header = await payload.findGlobal({ slug: 'header', depth: 1 })
+const footer = await payload.findGlobal({ slug: 'footer', depth: 1 })
+
+check('header nav items', (header.navItems ?? []).length, 4)
+check('header cta label', header.cta?.label, 'Start a project')
+check(
+  'header nav references that resolved',
+  (header.navItems ?? []).filter(
+    (item) => item.type === 'custom' || typeof item.reference?.value === 'object',
+  ).length,
+  4,
+)
+check('footer columns', (footer.columns ?? []).length, 3)
+check('footer social links', (footer.socialLinks ?? []).length, 3)
+check('footer legal text', typeof footer.legalText, 'string')
+
+// --------------------------------------------------------------------- exit ---
+heading('result')
+
+if (failures.length > 0) {
+  // eslint-disable-next-line no-console
+  console.error(`${failures.length} check(s) failed:\n${failures.map((f) => `  - ${f}`).join('\n')}`)
+  await payload.destroy()
+  process.exit(1)
+}
+
+// eslint-disable-next-line no-console
+console.log('all checks passed')
+await payload.destroy()

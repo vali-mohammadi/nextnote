@@ -1,7 +1,7 @@
 # Idempotent seed with locally-generated SVG placeholders
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 07, 11
 Parent: [Map: nextnote agency site](../map.md)
 
@@ -82,3 +82,206 @@ Lift it mechanically. It was written against the resolved field names, in the se
 5. **All six variant treatments have copy**: `hero` split (home) + centred (about/services/contact), `servicesGrid` ledger (home) + grid (services), `caseStudyShowcase` index (home) + cards (services). Seed all six so every component is exercised.
 6. **The copy leaves every relationship list empty**, i.e. the auto-pull path, deliberately. **Change one of them** — populate `caseStudyShowcase.caseStudies` on the home page explicitly — so the seed exercises *both* halves of the hybrid decision rather than only the default. Otherwise the curated path ships untested.
 7. **The accent-word convention changed after the copy was written — you must reconcile it.** The copywriter assumed the renderer would accent the *final line* of a heading. Ticket 11 instead implemented an explicit **`*asterisk*` marker** in `hero` and `ctaBand` headings, plus **real `\n` line breaks**. So the drafted headings in `seed-copy/pages.md` need asterisks added around the accent word and literal newlines inserted. Read what `src/blocks/Hero/` actually does and match it — do **not** add a schema field, and do not assume either convention without checking the code.
+
+## Answer
+
+`pnpm seed` → `payload run src/seed/index.ts`. Eleven files, 2,000 lines, no new
+dependencies, no schema change. `npx tsc --noEmit` clean and `pnpm build` passes.
+
+### Structure
+
+```
+src/seed/index.ts        the runner: reset, ordered inserts, a cheap self-check
+src/seed/lexical.ts      flat paragraph mapper, plain text → Lexical JSON
+src/seed/placeholders.ts unchanged, imported as-is (ticket 11's generator)
+src/seed/verify.ts       the verification gate — read-only, 49 assertions
+src/seed/copy/*.ts       the editorial copy, one module per seed-copy/ file
+```
+
+`copy/*` holds prose only; `index.ts` holds database concerns only. Nothing was
+rewritten — every sentence is lifted from `seed-copy/`, which is why the split is
+worth having: a copy fix is a one-file diff that never touches the runner.
+
+**Insert order**: media → services → users → team → case studies → posts →
+testimonials → pages → globals. Every step references only ids an earlier step
+produced, so **there is no second-phase relationship back-fill at all**. The one
+place that would have needed one is `pages`, because three of the four link to
+`contact` — so `contact` is created **first** among the four. It is the only page
+whose links point at no other page. That ordering removes the trap rather than
+guarding it.
+
+**Seeded**: 18 media (5 case-study heroes, 5 client logos, 3 post heroes,
+5 headshots) · 6 services · 4 users (`dev@payloadcms.com` admin + the 3 post
+authors) · 5 team · 5 case studies (4 published + `sundgren` draft) · 3 posts
+(524/520/532 words, 9 paragraphs each) · 4 testimonials · 4 pages · both globals.
+All nine block types appear, and all six variant treatments: `hero` split/centred,
+`servicesGrid` ledger/grid, `caseStudyShowcase` index/cards.
+
+### The idempotency mechanism, exactly
+
+Three parts, all load-bearing:
+
+1. **`process.env.PAYLOAD_DROP_DATABASE = 'true'`, assigned in the `index.ts`
+   module body before `getPayload()`.** The adapter reads it inside `connect()`
+   (`@payloadcms/db-sqlite/dist/connect.js`), and the config import is
+   connection-free, so ESM hoisting the imports above the assignment is harmless.
+   It is set in code rather than in the `pnpm seed` script so it cannot be lost by
+   invoking the file directly. `dropDatabase` drops **every** table
+   (`PRAGMA foreign_keys = OFF` + `DROP TABLE` per row of `sqlite_master`), then
+   `pushDevSchema` recreates them.
+2. **The upload directory is emptied** (`fs.rm` + `mkdir`), with `staticDir` read
+   off `payload.collections.media.config.upload.staticDir` and resolved against
+   `process.cwd()` — it is `'media'`, i.e. cwd-relative, confirmed at runtime.
+3. **`autoIncrement: false`** (untouched default) so a dropped database restarts
+   integer PKs at 1.
+
+`context: { disableRevalidate: true }` is passed on **every** write through a single
+`CONTEXT` constant — 18 media creates, 6 services, 4 users, 5 team, 5 case studies,
+3 posts, 4 testimonials, 4 pages, 2 `updateGlobal`. There is no write in the file
+that does not use it.
+
+`slug` is passed explicitly on all 18 slugged documents.
+
+### Why `deleteMany` alone is not enough — re-measured here, not quoted
+
+A throwaway control ran `payload.db.deleteMany({ collection: 'pages', where: {} })`
+against the seeded database:
+
+```
+before wipe:                       live=4 draftTrue=4 _pages_v.latest=1 -> 4 orphans -> 0
+after payload.db.deleteMany only:  live=0 draftTrue=4 _pages_v.latest=1 -> 4 orphans -> 4
+```
+
+Four live pages gone, four version rows still `latest = 1` with `parent_id` NULL,
+and `find({ draft: true })` still returning four documents that draft mode would
+render. The research's claim reproduces exactly. The next `pnpm seed` healed it
+completely (0 orphans), which is the property the drop-based reset buys.
+
+### Twice-run evidence
+
+Both runs clean, exit 0, no warnings beyond the standing "no email adapter" notice.
+
+```
+run 1 / run 2 — identical output:
+[seed] media: 18 uploads
+[seed] services: 6      [seed] users: 4      [seed] team: 5
+[seed] case studies: 5 (4 published, 1 draft)
+[seed] posts: 3         [seed] testimonials: 4
+[seed] pages: 4 (about=3 contact=1 home=2 services=4)
+[seed] pages: 4 rows, 4 via draft:true
+[seed] posts: 3 rows, 3 via draft:true
+[seed] caseStudies: 5 rows, 5 via draft:true
+[seed] upload directory holds 18 files
+```
+
+Page ids are identical between runs (`contact=1 home=2 about=3 services=4`), which
+is the `autoIncrement: false` reproducibility claim holding.
+
+**The ghost check, after the second run** (`npx payload run src/seed/verify.ts`):
+
+| collection | live rows | `find({ draft: true })` | version rows `latest = 1` | `parent_id IS NULL` | version rows with a missing parent |
+| --- | --- | --- | --- | --- | --- |
+| `pages` | 4 | **4** | 4 | **0** | **0** |
+| `posts` | 3 | **3** | 3 | **0** | **0** |
+| `caseStudies` | 5 | **5** | 5 | **0** | **0** |
+
+No document appears twice, no version row is parentless, and `draft: true` returns
+exactly the seeded count for all three draft-enabled collections.
+
+**Draft visibility.** Anonymous `find` (`overrideAccess: false`, `user: null`)
+returns 4 documents — `harbor, meridian, northwind, ostgard` — and `sundgren` is
+absent; anonymous `findByID` on the draft's id is refused. Authenticated `find`
+(`draft: true`, real `payload.login`) returns 5 including `sundgren` with
+`_status: 'draft'`.
+
+**Media stability.** 18 files, 18 rows, 0 missing, 0 filenames carrying an
+auto-suffix. `shasum -a 256` over the whole directory is **byte-identical across
+every run** (diffed run 1 vs run 2 vs a third pair after the deliberate
+corruption). Dimensions are correct per kind — 1600×900 heroes, 800×800 headshots,
+320×120 logos — and all 18 checksums are distinct, so nothing is a repeat.
+
+The full verification output was also diffed between runs: identical apart from the
+log timestamp. 49 PASS / 0 FAIL, three times over.
+
+### What changed about the accent convention
+
+The copy assumed the renderer would accent a heading's **final line**. It does not.
+`src/blocks/text.tsx` (`DisplayText`, used by both `Hero/Split`, `Hero/Centred` and
+`CtaBand`) splits on real `\n` for line breaks and on a single asterisk-wrapped run
+for the accent, wrapping that run in `<Accent>`. Both field descriptions already say
+so; the copy was written before that landed.
+
+Reconciled by adding the markers inline and keeping the real newlines. No schema
+field was added. As stored:
+
+```
+hero    split    You already\nhave the thing.\nWe make it\n*legible*.
+hero    centred  Five people.\nThat is a\n*decision*.
+hero    centred  Six disciplines.\nYou probably\nneed *three*.
+hero    centred  Tell us what\nisn't *landing*.
+ctaBand          Tell us what\nisn't *landing*.
+ctaBand          Come and be\n*disagreed* with.
+ctaBand          Start with the\nproblem, not\nthe *deliverable*.
+ctaBand          hello@halyard.studio
+```
+
+Seven of the eight carry a marker and a newline. `contact`'s closing band is left
+unmarked on purpose — accenting a fragment of an email address is noise, and it
+exercises `DisplayText`'s no-marker path.
+
+`seed-copy/pages.md` and `seed-copy/README.md` were updated to hold the corrected
+headings and to strike the superseded convention, so the copy no longer contradicts
+the code.
+
+### Hybrid sourcing: both halves now ship tested
+
+The drafted copy left every relationship list empty. Changed one, as instructed:
+the **home** page's `caseStudyShowcase.caseStudies` is curated with the four
+published ids, in `order`:
+
+```
+home | layout.4.caseStudies | 1,2,3,4 (order 1..4)
+```
+
+The **services** page's showcase stays empty, as do all `servicesGrid.services` and
+`testimonialSlider.testimonials`. One seed run therefore exercises both the curated
+and the automatic branch of `resolveHybrid`. `limit: 4` is kept on the curated block
+so it degrades correctly if the list is ever emptied.
+
+### For tickets 13, 14 and 16
+
+* **`npx payload run src/seed/verify.ts`** is the gate, and it is reusable. 49
+  assertions, read-only, exits 1 on failure, and it never sets
+  `PAYLOAD_DROP_DATABASE` (it deletes the variable defensively). Ticket 16 should
+  call it rather than re-deriving these checks. It is not in `package.json` —
+  adding a `"verify:seed"` script is ticket 16's call, since this ticket owns no
+  part of that file.
+* **Admin login**: `dev@payloadcms.com` / `halyard-dev`. Overridable with
+  `SEED_ADMIN_EMAIL` and `SEED_PASSWORD`. The three author users
+  (`maren@`, `halima@`, `frankie@halyard.studio`) share the same password and are
+  equally admins — there is no roles matrix.
+* **Ticket 13 (routes)**: `/work` and `/blog` are seeded in the header/footer as
+  **custom** URLs, not references — they are index routes with no `pages`
+  document, and a `reference` link can only point at a document. The other nav
+  targets are real `pages` references and all four resolved at `depth: 1`. The
+  `services` page's slug is `services`, so `resolveLinkHref` maps it to `/services`
+  — the same path `ROUTE.services` prefixes for individual services. `/work` must
+  show 4 case studies anonymously and 5 in draft mode. The five `team` rows exist
+  with headshots but still have no block to live in: the About route has to read
+  `team` directly (unchanged from the copy's note; no tenth block was added).
+* **Ticket 14 (revalidation)**: the seed is already safe for the hooks. Every write
+  passes `context: { disableRevalidate: true }`, so the hooks must honour that flag
+  — read it off `req.context`, not from an env check. If a hook ignores the context,
+  `pnpm seed` will start throwing `Invariant: static generation store missing`,
+  because there is no Next work store here.
+* **Do not run the seed against a live `next dev` after a schema change.** Drizzle's
+  push is not concurrency-safe (`SQLITE_ERROR: index ... already exists`), and
+  `busyTimeout` does not help — it is a diff bug, not a lock.
+* **`pnpm lint` is broken on `main` and was already broken before this ticket**:
+  `eslint.config.mjs` imports `@eslint/eslintrc`, which is not installed. It fails
+  at config load, so it fails identically on untouched files. Nothing was installed
+  to fix it. Worth a ticket of its own.
+* No dev server was needed: `(frontend)/page.tsx` is still ticket 11's static
+  design-system reference page and reads nothing from the database, so there is no
+  route yet that would render the seeded content. Ticket 13 is the first point at
+  which a browser check means anything.

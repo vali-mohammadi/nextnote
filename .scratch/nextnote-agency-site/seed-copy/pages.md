@@ -13,17 +13,25 @@ Block field names follow issue 08's resolved schemas. `sectionHeading` is the sh
 
 Three things the seed should know before lifting this:
 
-1. **`hero.heading` is a plain textarea with manual line breaks.** There is no field for the
-   accented word, so the prototype's red `legible` cannot be expressed in data. Every heading
-   below is written so the **final line** is the one worth accenting — if the renderer accents
-   the last line by convention, the copy works as drawn. If it does not, the copy still reads
-   fine in a single colour. Do not add a field for this; it is a renderer convention.
+1. **`hero.heading` and `ctaBand.heading` carry the accent as an `*asterisk*` marker.**
+   ~~Every heading is written so the final line is the accent-worthy one.~~ **Corrected in
+   ticket 15 against the shipped renderer.** Ticket 11 did not implement "accent the last
+   line"; `src/blocks/text.tsx` (`DisplayText`) splits the textarea on **real newlines** for
+   the line breaks and on **one asterisk-wrapped run** for the accent, then wraps that run in
+   `<Accent>`. So the accented word is marked inline, `*like this*`, and the headings in the
+   fenced blocks below now carry the markers. It stays a renderer convention held in one
+   field: **do not add a schema field for it.** An unmarked heading renders entirely plain,
+   which is why `contact`'s closing band (`hello@halyard.studio`) is left unmarked — an
+   accented fragment of an email address would be noise, and it exercises the no-marker path.
 2. **`facts` only render when `hero.variant` is `split`.** The centred heroes below still carry
    `availability`, which is a separate field and renders in both.
-3. **Relationship blocks are hybrid.** `servicesGrid.services`, `caseStudyShowcase.caseStudies`
-   and `testimonialSlider.testimonials` are left **empty** everywhere below, meaning "pull
+3. **Relationship blocks are hybrid.** `servicesGrid.services` and
+   `testimonialSlider.testimonials` are left **empty** everywhere below, meaning "pull
    everything automatically up to `limit`". That is deliberate: it exercises the auto path, and
-   an empty list self-heals if a document is deleted.
+   an empty list self-heals if a document is deleted. **One exception, added by ticket 15:**
+   the **home** page's `caseStudyShowcase.caseStudies` is **curated** with the four published
+   case studies, in `order`. An all-empty seed would only ever exercise half of the hybrid
+   decision; the services page keeps its empty list, so one run tests both paths.
 
 RichText fields (`twoColumnText.left` / `.right`, `faq.items[].answer`) are paragraph-only.
 Blank line = new paragraph.
@@ -67,7 +75,7 @@ Brand, product and digital strategy
 You already
 have the thing.
 We make it
-legible.
+*legible*.
 ```
 
 ### lede
@@ -185,11 +193,16 @@ Four engagements, with the numbers we can publish.
 
 ### caseStudies
 
-Empty — pull all published automatically.
+**Curated** (changed by ticket 15): Ostgard, Northwind, Harbor, Meridian — the four published
+studies, in `order`. The services page below keeps an empty list, so the seed exercises both
+the curated and the automatic half of hybrid sourcing.
 
 ### limit
 
 4
+
+Ignored while the list above is populated. Kept at 4 so the block degrades correctly if the
+curated list is ever emptied.
 
 ---
 
@@ -243,7 +256,7 @@ Everything ships with the rules that stop it drifting, and with somebody on your
 
 ```
 Tell us what
-isn't landing.
+isn't *landing*.
 ```
 
 ### body
@@ -295,7 +308,7 @@ About the studio
 ```
 Five people.
 That is a
-decision.
+*decision*.
 ```
 
 ### lede
@@ -358,7 +371,7 @@ The studio
 
 ```
 Come and be
-disagreed with.
+*disagreed* with.
 ```
 
 ### body
@@ -415,7 +428,7 @@ Services
 ```
 Six disciplines.
 You probably
-need three.
+need *three*.
 ```
 
 ### lede
@@ -566,7 +579,7 @@ No ongoing licence and no dependency by design. Three in five clients come back,
 ```
 Start with the
 problem, not
-the deliverable.
+the *deliverable*.
 ```
 
 ### body
@@ -617,7 +630,7 @@ Contact
 
 ```
 Tell us what
-isn't landing.
+isn't *landing*.
 ```
 
 ### lede
