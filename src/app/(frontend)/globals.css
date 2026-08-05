@@ -25,6 +25,20 @@
  */
 @import 'tailwindcss';
 
+/* @tailwindcss/typography — approved by the user, and the only dependency this
+ * ticket adds. It styles the Lexical output of `posts.content`,
+ * `caseStudies.body` and `services.body` through the existing <RichText>.
+ *
+ * `@plugin` is Tailwind v4's own directive for loading a legacy plugin, and is
+ * used here in preference to `@config "…tailwind.config.js"`: `@config` would
+ * mean introducing a v3-shaped JS config file whose `content` globs then have to
+ * be kept in step with `@source` below, for no gain — the plugin is the only
+ * thing that would be in it. Same escape hatch, one fewer file.
+ *
+ * Its defaults are NOT shipped: every colour it uses is re-pointed at the @theme
+ * tokens further down this file. See the `.prose` block after @theme. */
+@plugin '@tailwindcss/typography';
+
 /* Hygiene only, NOT the isolation mechanism: keeps the generated admin tree out
  * of class detection so it can't contribute stray utilities to the bundle.
  * Path is relative to this stylesheet — fix it if this file ever moves. */
@@ -113,6 +127,57 @@
 
   /* ---- the 375px floor from the brief (375 ÷ 16) ---- */
   --breakpoint-xs: 23.4375rem;
+}
+
+/* ===========================================================================
+ * @tailwindcss/typography, TUNED — not its defaults.
+ *
+ * The plugin ships a light palette (slate-700 body on white, slate-900
+ * headings) and a 65ch measure. Both are wrong here: the site is dark, and it
+ * already has exactly one prose measure in `--container-measure`. Every colour
+ * below is therefore re-pointed at a token from the @theme block above, so
+ * there is still no hex value outside that block.
+ *
+ * UNLAYERED ON PURPOSE. The plugin registers `.prose` through the legacy
+ * `addComponents`, so its declarations sit inside a Tailwind cascade layer;
+ * unlayered rules beat layered ones regardless of specificity, which is what
+ * makes these overrides land without an `!important` or a specificity fight.
+ *
+ * `prose-invert` is not used and is not tuned: there is no light mode, so the
+ * base state is the dark one.
+ * =========================================================================== */
+.prose {
+  --tw-prose-body: var(--color-muted);
+  --tw-prose-headings: var(--color-paper);
+  --tw-prose-lead: var(--color-muted);
+  --tw-prose-links: var(--color-signal);
+  --tw-prose-bold: var(--color-paper);
+  --tw-prose-counters: var(--color-faint);
+  --tw-prose-bullets: var(--color-ink-700);
+  --tw-prose-hr: var(--color-ink-800);
+  --tw-prose-quotes: var(--color-paper);
+  --tw-prose-quote-borders: var(--color-ink-700);
+  --tw-prose-captions: var(--color-faint);
+  --tw-prose-kbd: var(--color-paper);
+  --tw-prose-kbd-shadows: var(--color-ink-700);
+  --tw-prose-code: var(--color-paper);
+  --tw-prose-pre-code: var(--color-paper);
+  --tw-prose-pre-bg: var(--color-ink-850);
+  --tw-prose-th-borders: var(--color-ink-700);
+  --tw-prose-td-borders: var(--color-ink-800);
+
+  /* The display face on headings, matching <Heading>. The plugin has no
+   * variable for this, so it is a real declaration rather than a token swap. */
+  & :is(h1, h2, h3, h4) {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  /* Links wear the same underline treatment as the rest of the site. */
+  & a {
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+  }
 }
 
 @layer base {

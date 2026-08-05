@@ -2,8 +2,20 @@ import type { Metadata } from 'next'
 
 import React from 'react'
 
-import { Footer, type FooterProps, Header, type HeaderProps } from '@/components'
+import { resolveLinkHref } from '@/blocks'
+import {
+  Footer,
+  type FooterColumn,
+  type FooterProps,
+  Header,
+  type HeaderNavItem,
+  type HeaderProps,
+} from '@/components'
 import { fontClassNames } from '@/fonts'
+import type { Footer as FooterGlobal, Header as HeaderGlobal } from '@/payload-types'
+
+import { pageContext } from './lib/context'
+import { findFooter, findHeader } from './lib/queries'
 
 /**
  * THE ONLY FILE IN THE REPO THAT MAY IMPORT globals.css.
@@ -17,56 +29,88 @@ import './globals.css'
 export const metadata: Metadata = {
   description:
     'Halyard is a brand, product and digital strategy studio. You already have the thing. We make it legible.',
+  /**
+   * Set so the relative media URLs the SEO tab produces (`/api/media/file/…`) resolve to
+   * absolute `og:image` URLs. Without it Next warns on every prerendered route and falls
+   * back to a localhost guess.
+   */
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SERVER_URL ?? 'http://localhost:3000'),
   title: {
     default: 'Halyard — brand, product & digital strategy',
+    /** Routes that emit an authored `seo.title` opt out of this with `title.absolute`. */
     template: '%s — Halyard',
   },
 }
 
+/* ------------------------------------------------------ globals → chrome props -- */
+
 /**
- * TODO(ticket 13): replace these literals with
- * `payload.findGlobal({ slug: 'header' })` / `{ slug: 'footer' }`.
- * The `header`/`footer` globals are being authored in ticket 10 and are not in
- * `src/payload-types.ts` yet, so <Header>/<Footer> are presentational and take
- * locally-typed props. Only this file needs to change.
+ * The `header`/`footer` globals store their links as the shared `link` shape
+ * (`type: 'reference' | 'custom'`), so this is a real transform rather than a
+ * pass-through — and `resolveLinkHref` is the transform, reused from `@/blocks` so the
+ * site has exactly one link resolver.
+ *
+ * It returns `null` for a link with nothing to point at (a `custom` link with an empty
+ * URL, or a `reference` whose target was deleted — the polymorphic row is cascaded out of
+ * the `_rels` table, leaving the link alive with a null reference). Those are dropped
+ * rather than rendered as `href=""`.
+ *
+ * The seed stores `/work` and `/blog` as **custom** URLs on purpose: they are index
+ * routes with no `pages` document, and a `reference` can only point at a document.
  */
-const HEADER: HeaderProps = {
-  brand: 'Halyard',
-  cta: { href: '/contact', label: 'Start a project' },
-  nav: [
-    { href: '/work', label: 'Work' },
-    { href: '/services', label: 'Services' },
-    { href: '/about', label: 'About' },
-    { href: '/journal', label: 'Journal' },
-  ],
+type NavLink = NonNullable<HeaderGlobal['navItems']>[number]
+
+const navItems = (links: NavLink[] | null | undefined): HeaderNavItem[] =>
+  (links ?? []).flatMap((link) => {
+    const href = resolveLinkHref(link)
+
+    return href ? [{ href, label: link.label }] : []
+  })
+
+const headerProps = (header: HeaderGlobal): HeaderProps => {
+  const cta = resolveLinkHref(header.cta)
+
+  return {
+    // The globals carry no wordmark field, so the brand stays a literal here — it is the
+    // studio's name rather than editorial content.
+    brand: 'Halyard',
+    ...(cta && header.cta.label ? { cta: { href: cta, label: header.cta.label } } : {}),
+    nav: navItems(header.navItems),
+  }
 }
 
-const FOOTER: FooterProps = {
-  brand: 'Halyard',
-  columns: [
-    {
-      label: 'Studio',
-      links: [
-        { href: '/work', label: 'Work' },
-        { href: '/services', label: 'Services' },
-        { href: '/about', label: 'About' },
-        { href: '/journal', label: 'Journal' },
-      ],
-    },
-    {
-      label: 'Elsewhere',
-      links: [
-        { href: 'https://www.linkedin.com', label: 'LinkedIn' },
-        { href: 'https://www.instagram.com', label: 'Instagram' },
-      ],
-    },
-  ],
-  email: 'hello@halyard.studio',
-  legal: ['© 2026 Halyard Studio ApS', 'Vester Voldgade 83, Copenhagen'],
-  tagline: 'Brand, product and digital strategy.',
+const footerProps = (footer: FooterGlobal): FooterProps => {
+  const columns: FooterColumn[] = (footer.columns ?? []).map((column) => ({
+    label: column.title,
+    links: navItems(column.links),
+  }))
+
+  return {
+    brand: 'Halyard',
+    columns,
+    /**
+     * `<Footer>`'s `email` prop is deliberately left unset: the seeded global expresses
+     * enquiries as an "Enquiries" column holding a `mailto:` link, so passing it again
+     * here would print the address twice. Same for `socialLinks`, which duplicate the
+     * "Elsewhere" column — the columns are the authored surface.
+     */
+    legal: (footer.legalText ?? '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0),
+    tagline: 'Brand, product and digital strategy.',
+  }
 }
+
+/* ----------------------------------------------------------------------- layout -- */
 
 export default async function FrontendLayout({ children }: { children: React.ReactNode }) {
+  // Two `findGlobal` reads, both `overrideAccess: false`. Globals have no drafts, so the
+  // chrome is identical in draft preview and published output — and, because nothing here
+  // touches a Dynamic API, this layout prerenders with every route.
+  const context = await pageContext()
+  const [header, footer] = await Promise.all([findHeader(context), findFooter(context)])
+
   return (
     /* No `dark` class and no `data-theme`: dark values ARE the base palette.
        `color-scheme: dark` on :root in globals.css does the UA-chrome half. */
@@ -79,13 +123,13 @@ export default async function FrontendLayout({ children }: { children: React.Rea
           Skip to content
         </a>
 
-        <Header {...HEADER} />
+        <Header {...headerProps(header)} />
 
         <main className="flex-1" id="main">
           {children}
         </main>
 
-        <Footer {...FOOTER} />
+        <Footer {...footerProps(footer)} />
       </body>
     </html>
   )

@@ -1,223 +1,47 @@
+import type { Metadata } from 'next'
+
+import { notFound } from 'next/navigation'
 import React from 'react'
 
-import {
-  Accent,
-  Body,
-  Container,
-  Eyebrow,
-  Heading,
-  Icon,
-  type IconName,
-  Lede,
-  Link,
-  Measure,
-  Section,
-} from '@/components'
+import { RenderBlocks } from '@/blocks'
+
+import { pageContext } from './lib/context'
+import { documentMetadata, notFoundMetadata } from './lib/metadata'
+import { findPage } from './lib/queries'
 
 /**
- * TEMPORARY — a design-system reference page, not the real homepage.
+ * `/` — the `pages` document with slug **`home`**, rendered through `RenderBlocks`.
  *
- * Ticket 11 replaces this with the block-composed `home` page looked up from
- * Payload. It exists now for two reasons: it is the fixture the 375px
- * zero-overflow check was measured against, and it shows later tickets what each
- * primitive looks like in use. Every layout here comes from the approved
- * prototype (07-visual-direction.html) — split hero, ledger services, index
- * rows, statement CTA.
+ * Nothing about this route is hardcoded: there is no literal copy, no fixed section
+ * order, and no `blockType` knowledge here. Editing the Home page in `/admin` — adding a
+ * block, reordering, switching a hero from `split` to `centred` — changes the homepage,
+ * because the homepage *is* that document. This is the only route required to be
+ * **entirely** block-composed, and it is.
  *
- * It deliberately does NOT touch Payload: none of the collections or globals it
- * would read exist yet.
+ * `depth: 2` comes from `findPage`. Blocks own their own sourcing, so they are correct at
+ * any depth; depth 2 is simply the one at which most of them need no query of their own.
  */
+const HOME_SLUG = 'home'
 
-const FACTS: { accent?: boolean; label: string; value: string }[] = [
-  { label: 'Established', value: '2014' },
-  { label: 'Studio', value: 'Copenhagen · London' },
-  { label: 'Engagements', value: '8–14 weeks' },
-  { accent: true, label: 'Availability', value: 'March onward' },
-]
+export async function generateMetadata(): Promise<Metadata> {
+  const page = await findPage(await pageContext(), HOME_SLUG)
 
-const SERVICES: { body: string; icon: IconName; title: string }[] = [
-  {
-    body: 'We find the one true sentence about your company, then we make everything else agree with it.',
-    icon: 'compass',
-    title: 'Positioning',
-  },
-  {
-    body: 'Names are cheap to change now and expensive to change later. We do it once, properly.',
-    icon: 'type',
-    title: 'Naming',
-  },
-  {
-    body: 'Not a logo. The whole apparatus — type, colour, voice, and the rules that stop it drifting.',
-    icon: 'layers',
-    title: 'Brand identity',
-  },
-  {
-    body: "Interfaces that don't need a tour. If it needs onboarding, we didn't finish.",
-    icon: 'pen-tool',
-    title: 'Product design',
-  },
-  {
-    body: 'Fewer decisions, made better, reused everywhere. It pays for itself by the third screen.',
-    icon: 'layout-grid',
-    title: 'Design systems',
-  },
-  {
-    body: 'Fast, legible, and editable by the people who own the words.',
-    icon: 'monitor',
-    title: 'Websites',
-  },
-]
+  if (!page) {
+    return notFoundMetadata
+  }
 
-const WORK: { metric: string; sector: string; summary: string; title: string; unit: string }[] = [
-  {
-    metric: '+64%',
-    sector: 'Industrial',
-    summary: 'Eighty years of craft, hidden by the website.',
-    title: 'Ostgard',
-    unit: 'enquiries',
-  },
-  {
-    metric: '2.4×',
-    sector: 'Fintech',
-    summary: 'Six value propositions became one.',
-    title: 'Northwind',
-    unit: 'trial-to-paid',
-  },
-  {
-    metric: '+38%',
-    sector: 'Logistics',
-    summary: 'Eleven weeks on the category before we drew anything.',
-    title: 'Harbor',
-    unit: 'win rate',
-  },
-]
+  return documentMetadata({ fallbackTitle: page.title, seo: page.seo })
+}
 
-export default function HomePage() {
-  return (
-    <>
-      {/* ---- hero: the "split" treatment ---- */}
-      <Section>
-        <div className="grid gap-14 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-7">
-            <Eyebrow>Brand · Product · Digital strategy</Eyebrow>
-            <Heading as="h1" className="mt-8" size="display">
-              You already have the thing. We make it <Accent>legible</Accent>.
-            </Heading>
-            <Lede className="mt-9 max-w-md">
-              If your strategy needs a glossary, it isn&rsquo;t one.
-            </Lede>
-            <div className="mt-11 flex flex-col items-start gap-4 xs:flex-row xs:items-center">
-              <Link className="w-full justify-center xs:w-auto" href="/contact" variant="accent">
-                Start a project
-              </Link>
-              <Link className="w-full justify-center xs:w-auto" href="/work" variant="ghost">
-                See the work
-              </Link>
-            </div>
-          </div>
+export default async function HomePage() {
+  const context = await pageContext()
+  const page = await findPage(context, HOME_SLUG)
 
-          <div className="lg:col-span-4 lg:col-start-9">
-            <dl className="text-small">
-              {FACTS.map((fact) => (
-                <div
-                  className="flex justify-between gap-4 border-t border-ink-800 py-4"
-                  key={fact.label}
-                >
-                  <dt className="text-faint">{fact.label}</dt>
-                  <dd className={fact.accent ? 'text-right text-signal' : 'text-right'}>
-                    {fact.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </div>
-      </Section>
+  // A missing `home` document is a content problem, not a routing one — but a 404 is the
+  // honest answer, and it makes the failure loud instead of rendering an empty shell.
+  if (!page) {
+    notFound()
+  }
 
-      {/* ---- services: the "ledger" treatment ---- */}
-      <Section rule>
-        <div className="flex items-baseline justify-between gap-4 border-b border-ink-800 pb-5">
-          <Eyebrow>Services</Eyebrow>
-          <Eyebrow>Six</Eyebrow>
-        </div>
-
-        <ol>
-          {SERVICES.map((service, index) => (
-            <li className="border-b border-ink-800" key={service.title}>
-              <div className="grid gap-3 py-8 md:grid-cols-12 md:items-baseline md:gap-6">
-                <span className="flex items-center gap-3 text-small text-faint md:col-span-2">
-                  <Icon name={service.icon} size={18} />
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <Heading as="h3" className="md:col-span-4" size="h2">
-                  {service.title}
-                </Heading>
-                <Body className="md:col-span-6">{service.body}</Body>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </Section>
-
-      {/* ---- selected work: the "index" treatment, full-bleed hairline rows ---- */}
-      <Section contained={false} rule spacing="none">
-        <Container className="flex items-baseline justify-between gap-4 pt-section-tight pb-5">
-          <Eyebrow>Selected work</Eyebrow>
-          <Eyebrow>2019 &mdash; 2026</Eyebrow>
-        </Container>
-
-        <div className="border-t border-ink-800">
-          {WORK.map((entry) => (
-            <div className="border-b border-ink-800" key={entry.title}>
-              <Container className="grid gap-2 py-9 md:grid-cols-12 md:items-baseline md:gap-6">
-                <Heading as="h3" className="md:col-span-4" size="h1">
-                  {entry.title}
-                </Heading>
-                <p className="text-small text-faint md:col-span-2">{entry.sector}</p>
-                <Body className="md:col-span-4">{entry.summary}</Body>
-                <p className="text-small md:col-span-2 md:text-right">
-                  <span className="text-signal">{entry.metric}</span>{' '}
-                  <span className="text-faint">{entry.unit}</span>
-                </p>
-              </Container>
-            </div>
-          ))}
-        </div>
-
-        <Container className="py-section-tight">
-          <Link href="/work" variant="quiet">
-            All work &rarr;
-          </Link>
-        </Container>
-      </Section>
-
-      {/* ---- CTA band: the "statement" treatment, at the prose measure ---- */}
-      <Section className="bg-ink-900" rule>
-        <Measure className="text-center">
-          <Heading as="h2" size="h1">
-            Two project slots open &mdash; March onward.
-          </Heading>
-          <Lede className="mt-6">
-            Most brand problems are comprehension problems. We start there, and we don&rsquo;t hand
-            you a glossary.
-          </Lede>
-          <div className="mt-10 flex flex-col items-center gap-4 xs:flex-row xs:justify-center">
-            <Link className="w-full justify-center xs:w-auto" href="/contact" variant="accent">
-              Start a project
-            </Link>
-            {/* /admin lives in the other root layout: a plain <a> forces the full
-                document load, so the frontend stylesheet is never carried over. */}
-            <Link
-              className="w-full justify-center xs:w-auto"
-              external
-              href="/admin"
-              variant="ghost"
-            >
-              Admin panel
-            </Link>
-          </div>
-        </Measure>
-      </Section>
-    </>
-  )
+  return <RenderBlocks blocks={page.layout} draft={context.draft} user={context.user} />
 }

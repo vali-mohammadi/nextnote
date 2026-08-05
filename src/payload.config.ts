@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
 import { CaseStudies } from './collections/CaseStudies'
+import { Enquiries } from './collections/Enquiries'
 import { Media } from './collections/Media'
 import { Pages } from './collections/Pages'
 import { Posts } from './collections/Posts'
@@ -26,7 +27,9 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Pages, Posts, CaseStudies, Services, Team, Testimonials, Media, Users],
+  // `Enquiries` is the one collection the public writes to — see its docblock. It sits
+  // last among the content collections so the admin sidebar keeps editorial first.
+  collections: [Pages, Posts, CaseStudies, Services, Team, Testimonials, Enquiries, Media, Users],
   globals: [Header, Footer],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',

@@ -27,4 +27,11 @@ From [Draft Mode + live preview wiring](03-research-draft-mode-live-preview.md),
 - Reject `//`-prefixed redirect targets, not just non-`/` ones; upstream's check admits protocol-relative open redirects.
 - The exit route must be triggered from a `<form>`, never a `<Link>` — prefetch would clear the cookie before the click.
 - **`revalidateTag` gained a required second argument in Next 16.** If the scaffold really is on Next 16, upstream revalidation hooks copied from Next 15 code will not compile. Confirm against whatever [On-demand revalidation from afterChange hooks](04-research-revalidation-from-hooks.md) concludes.
-- **Open dependency question:** the server-side live-preview listener normally comes from `@payloadcms/live-preview-react`, which is **not** in the blank template and so needs user approval per the map's Notes. A ~25-line zero-dependency hand-rolled equivalent is in the findings file; default to that unless the user approves the package.
+- **Open dependency question:** the server-side live-preview listener normally comes from `@payloadcms/live-preview-react`, which is **not** in the blank template and so needs user approval per the map's Notes. A ~25-line zero-dependency hand-rolled equivalent is in the findings file; **default to that** — the user has not been asked, so do not install the package.
+
+From [Idempotent seed](15-task-seed-with-svg-placeholders.md) and [Block configs](11-task-blocks-schema-renderer-contract.md), both resolved:
+
+- **Your hooks MUST honour `req.context.disableRevalidate`.** The seed passes it on all 51 writes. If a hook ignores it, `pnpm seed` immediately starts throwing `Invariant: static generation store missing` and **verification gate 2 breaks** — you would be the thing that broke an already-passing gate. Re-run `pnpm seed` after adding hooks to prove you didn't.
+- `RenderBlocks` takes `draft`/`user` as **props**; nothing inside a block reads cookies. That is what makes the same blocks safe on the public route and in draft preview. Preserve it — do not reach for `draftMode()` inside a block.
+- The seeded draft case study is **`sundgren`**. Anonymous `find` returns 4 case studies without it; authenticated returns 5 with it at `_status: 'draft'`. That is your ready-made draft-mode test subject.
+- Admin login for testing: `dev@payloadcms.com` / `halyard-dev` (overridable via `SEED_ADMIN_EMAIL` / `SEED_PASSWORD`).
