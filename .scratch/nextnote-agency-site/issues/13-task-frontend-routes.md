@@ -14,7 +14,7 @@ Nothing to decide — build the routes.
 1. **`/` is not hardcoded.** Look up the page with slug `home` and render `RenderBlocks` over its `layout`. A change in `/admin` must change the homepage. Same mechanism serves About, Services and Contact pages where the brief composes them from blocks.
 2. Index routes (`/services`, `/work`, `/blog`) list their collections; detail routes fetch by slug and `notFound()` on a miss.
 3. `/work/[slug]` renders the three result metrics with real hierarchy, plus related services.
-4. `/about` uses `team`; testimonials surface via their block.
+4. `/about` uses `team`; testimonials surface via their block. **Note: there is deliberately no `team` block among the nine** — the brief's block list is explicit and excludes one. So `/about` is a hybrid: its `layout` blocks render as normal, and the team grid is rendered **directly from the `team` collection** by the route itself. Only the homepage is required to be *entirely* block-composed; About may mix. Without this, the five seeded team bios have nowhere to appear.
 5. **Static rendering.** `generateStaticParams` on every dynamic route, and confirm each route is actually static in the build output rather than accidentally dynamic — the on-demand revalidation in the next ticket depends on it.
 6. `generateMetadata` per route from the SEO group, with the agreed fallbacks.
 7. Rich text: render Lexical JSON through a styled converter (see the map's fog note on renderer strategy — resolve it here if it hasn't graduated into its own ticket).
@@ -32,6 +32,11 @@ Verify every route renders with no console errors — verification gate 3.
 From [Design system and layout shell](12-task-design-system-layout-shell.md), resolved:
 
 - **Your `Header`/`Footer` wiring is two literals.** `HEADER` and `FOOTER` in `src/app/(frontend)/layout.tsx`, both marked `TODO(ticket 13)`. No component file changes needed — replace the literals with real global fetches. Note the generated `footer` global uses `navItems` with `type: 'custom' | 'reference'`, so it is a real transform, not a pass-through.
-- **`@tailwindcss/typography` is still NOT installed** and remains in the map's dependency queue. **Ask the user before reaching for `prose`** — hand-written prose styles against the `@theme` tokens are the recorded fallback.
+- **`@tailwindcss/typography` is APPROVED by the user** — install it. On Tailwind v4 it attaches via a `@config` escape hatch (see how Payload's website template does it). **Tune it to the Halyard `@theme` tokens; do not ship its defaults** — its stock colours and measure will not match the dark palette. It is the only dependency you may add.
+
+**Two additions to this ticket's scope, both decided directly by the user:**
+
+- **`/contact` gets a real working form** that writes to a **new `enquiries` collection** via a server action, readable in `/admin`. You own creating that collection, since ticket 10 is closed. Fields: name, email, company (optional), message, plus a `submittedAt`. Access rules: **`create: anyone`** (the public submits it) but `read`/`update`/`delete` are **`authenticated` only** — reuse the helpers in `src/access/`. Do **not** add revalidation hooks to it, and do not enable drafts/versions on it. Run `generate:types` after adding it. This is an acknowledged one-collection scope widen beyond the brief.
+- Validate the form server-side, not just in the browser, and make the success and error states real — this is the one interactive surface on the site.
 - `src/app/(frontend)/page.tsx` was a temporary showcase that ticket 11 replaces with the real block-composed homepage; do not treat whatever is there as final.
 - `Button`/`Link` has four variants (accent, ghost, quiet, nav). `cn` is a plain join, so pass variant props rather than overriding colour via `className`.

@@ -55,4 +55,18 @@ From [Collections, globals, access control](10-task-collections-globals-access.m
 - **`payload.create` will not typecheck without an explicit `slug`.** It is `required: true` and filled by a `beforeValidate` hook at runtime, which the types don't know. Pass slugs explicitly rather than relying on the hook.
 - **Schema push is not concurrency-safe.** A second process calling `getPayload` while `next dev` held a freshly-changed schema died with `SQLITE_ERROR: index payload_locked_documents_rels_order_idx already exists` — a drizzle-kit diff bug, *not* a lock, so `busyTimeout` does not help it. It stopped recurring once the schema settled. Another reason to run the seed with `PAYLOAD_DROP_DATABASE=true`, and not to run it against a live `next dev` mid-schema-change.
 - `caseStudies` is the camelCase collection slug; the generated type is `CaseStudy`.
-- **Editorial copy may already be drafted** at `.scratch/nextnote-agency-site/seed-copy/` — check there before writing prose from scratch.
+## The editorial copy is written — do not rewrite it
+
+**All of it is drafted at `.scratch/nextnote-agency-site/seed-copy/`.** Read `README.md` there first; it maps each file to its collection and states the seed order. Seven files: `posts.md` (3 posts, bodies 533/529/541 words), `case-studies.md` (5 studies — 4 to publish, 1 draft — bodies 261–288 words, exactly 3 metrics each), `services.md` (the 6 service bodies), `team.md` (5 bios, all pronoun-free), `testimonials.md` (4 quotes, each carrying a mild reservation), `pages.md` (all block copy for home/about/services/contact plus the globals).
+
+Lift it mechanically. It was written against the resolved field names, in the settled voice, and validated for British English and sentence case. Writing your own would waste it and drift the voice.
+
+**Reconcile these, flagged by the copywriter:**
+
+1. **`posts.author` points at `users`, not `team`.** Three people therefore need a row in **both** collections: Maren Thygesen, Halima Sarr, Frankie Doyle. Create the `users` rows before the posts.
+2. **Names are canon now** — team: Maren Thygesen, Wren Ashby, Tobias Krag, Halima Sarr, Frankie Doyle. Testimonial authors: Henrik Dalgaard, Claire Nwosu, Rob Feeney, Asha Iyer. The draft-only fifth client is **Sundgren** (renewable energy). The four published clients keep their prototype metrics (+64%, 2.4×, +38%, +40%).
+3. **Reuse the invented figures rather than inventing new ones**: fee range £60,000–£180,000; home StatsBand 118 / 11 days / 41,000 / 3 in 5; About stats 5 / 3 or 4 / 6 in 10; `hello@halyard.studio`; Vester Voldgade 83, Copenhagen.
+4. **All richText in the copy is paragraph-only by design**, so the Lexical conversion can be a flat paragraph mapper. Do not over-engineer it.
+5. **All six variant treatments have copy**: `hero` split (home) + centred (about/services/contact), `servicesGrid` ledger (home) + grid (services), `caseStudyShowcase` index (home) + cards (services). Seed all six so every component is exercised.
+6. **The copy leaves every relationship list empty**, i.e. the auto-pull path, deliberately. **Change one of them** — populate `caseStudyShowcase.caseStudies` on the home page explicitly — so the seed exercises *both* halves of the hybrid decision rather than only the default. Otherwise the curated path ships untested.
+7. `hero.heading` is a plain textarea with no field for the prototype's signal-red accent word. Every heading is written so the **final line** is the accent-worthy one; the renderer accents the last line by convention. **Do not add a field for it** — that was considered and rejected.
