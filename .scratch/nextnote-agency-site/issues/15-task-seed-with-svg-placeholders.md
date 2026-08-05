@@ -55,6 +55,18 @@ From [Collections, globals, access control](10-task-collections-globals-access.m
 - **`payload.create` will not typecheck without an explicit `slug`.** It is `required: true` and filled by a `beforeValidate` hook at runtime, which the types don't know. Pass slugs explicitly rather than relying on the hook.
 - **Schema push is not concurrency-safe.** A second process calling `getPayload` while `next dev` held a freshly-changed schema died with `SQLITE_ERROR: index payload_locked_documents_rels_order_idx already exists` — a drizzle-kit diff bug, *not* a lock, so `busyTimeout` does not help it. It stopped recurring once the schema settled. Another reason to run the seed with `PAYLOAD_DROP_DATABASE=true`, and not to run it against a live `next dev` mid-schema-change.
 - `caseStudies` is the camelCase collection slug; the generated type is `CaseStudy`.
+## The placeholder generator is written and verified — do not rewrite it
+
+**`src/seed/placeholders.ts`** exists, typechecks, and is verified. Import it; do not write your own.
+
+- `generatePlaceholderSvg(seed, kind)` → SVG string. `placeholderFile(seed, kind)` → `{ name, data, mimetype, size }`, ready to hand to `payload.create({ collection: 'media', file })`.
+- Three kinds: `hero` 1600×900, `square` 800×800 (headshots), `logo` 320×120.
+- **Deterministic** — output is a pure function of the seed (FNV-1a), so reseeds are byte-identical. **Never add `Math.random()` or `Date.now()`.** With `autoIncrement: false` that makes the whole reseeded database reproducible.
+- Palette-bound to the settled tokens; verified that no off-palette hex can appear.
+- Filenames derive from the seed, not a counter, because Payload auto-suffixes duplicates (`hero.svg` → `hero-1.svg`) which would drift media URLs on every rerun. **Stable names plus clearing the upload directory is what makes idempotency real** — you still must clear the directory.
+- Verified: determinism per seed, all seeds distinct, correct dimensions per kind, on-palette only, unique gradient ids, and the file helper's byte-stability. Rendered contact sheet kept as evidence at [prototypes/placeholder-sheet.html](../prototypes/placeholder-sheet.html).
+- Two design constraints are encoded deliberately, with comments saying why: heroes exclude the two quietest ramps (at size they were indistinguishable from flat near-black), and on a red ramp the accent form is **dark** rather than red (red-on-red went mushy and made the loud placeholders look alike). Don't "simplify" either away.
+
 ## The editorial copy is written — do not rewrite it
 
 **All of it is drafted at `.scratch/nextnote-agency-site/seed-copy/`.** Read `README.md` there first; it maps each file to its collection and states the seed order. Seven files: `posts.md` (3 posts, bodies 533/529/541 words), `case-studies.md` (5 studies — 4 to publish, 1 draft — bodies 261–288 words, exactly 3 metrics each), `services.md` (the 6 service bodies), `team.md` (5 bios, all pronoun-free), `testimonials.md` (4 quotes, each carrying a mild reservation), `pages.md` (all block copy for home/about/services/contact plus the globals).
