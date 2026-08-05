@@ -42,3 +42,10 @@ From [Visual direction & brand invention](07-prototype-visual-direction.md), now
 - Display face `Instrument Serif`, body `Inter`, both via `next/font` per the research ticket's `variable`-option pattern.
 - The `Button` primitive needs accent and ghost variants matching the prototype's pill treatments; the `Section` primitive should encode `clamp(4.5rem, 11vh, 9rem)` vertical rhythm, `75rem` max width, `42rem` prose measure.
 - Zero horizontal overflow at 375px was verified in the prototype by walking every element's bounding box — hold the real build to the same check, not a visual glance.
+
+From the committed baseline ([Scaffold the project](09-task-scaffold-baseline.md)):
+
+- **No top-level `src/app/layout.tsx` exists** — confirmed by grep. Research 05's scoped-stylesheet isolation is viable exactly as designed. Keep it that way.
+- The scaffold emitted `src/app/(frontend)/styles.css`. **Rename it to `globals.css`** and make it the single Tailwind entry point.
+- `(payload)/custom.scss` ships as **`.scss`**, not `.css`. Research 05 wants `.css` — convert it and leave it empty.
+- **`lucide-react` is 1.28.0, a 1.x major**, not the 0.x line most snippets assume. Treat 0.x guidance as suspect. The `Icon` primitive must be an **explicit static map** of the twelve curated `services.icon` values to imported components — `DynamicIcon` is `"use client"` and indexing the aggregate `icons` map server-side would bundle ~1600 icons. The package ships no `exports` field, so verify any subpath import against `pnpm build`, not just `pnpm dev`.
