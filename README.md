@@ -23,7 +23,7 @@ Requires Node ≥ 20.9 and pnpm.
 
 ```bash
 pnpm install
-cp .env.example .env   # fill in the three keys below
+cp .env.example .env   # fill in the three required keys below
 pnpm seed              # destructive + idempotent — see Seeding
 pnpm dev               # → http://localhost:3000/admin
 ```
@@ -33,6 +33,7 @@ pnpm dev               # → http://localhost:3000/admin
 | `DATABASE_URL` | `file:./nextnote.db` | It is `URL`, not `URI`. `DATABASE_URI` was the name earlier in Payload 3.x and is now *silently ignored* — it fails without an error |
 | `PAYLOAD_SECRET` | any long random string | |
 | `PREVIEW_SECRET` | any long random string | Only needed for draft preview. Unset → preview is *disabled*, not open: the admin's Preview button disappears and `/next/preview` answers 403 |
+| `NEXT_PUBLIC_SERVER_URL` | *optional* — production origin | Absolutises `og:image`/canonical URLs. Unset it falls back to the placeholder production domain, never localhost |
 
 Against an empty database `/admin` redirects to `/admin/create-first-user`. The seeded admin login is `dev@payloadcms.com` / `halyard-dev` (override with `SEED_ADMIN_EMAIL` and `SEED_PASSWORD`).
 
@@ -143,7 +144,7 @@ That is the whole list. There is no union to hand-maintain: `LayoutBlock` in `sr
 
 | Routes | Build output |
 | --- | --- |
-| `/` · `/services` · `/work` · `/about` · `/blog` · `/contact` (+ `/_not-found`) | `○` static |
+| `/` · `/services` · `/work` · `/about` · `/blog` · `/contact` (+ `/_not-found` and the two icon files) | `○` static |
 | `/services/[slug]` · `/work/[slug]` · `/blog/[slug]` | `●` SSG via `generateStaticParams` |
 | `/admin` · `/api` · the two preview handlers | `ƒ` dynamic — the only ones, and all of them must be |
 
