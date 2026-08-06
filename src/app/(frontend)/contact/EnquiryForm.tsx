@@ -251,7 +251,10 @@ function SuccessPanel({ name }: { name: string }) {
         usually within two working days — including if the answer is that we are not the
         right studio for it.
       </p>
-      <p className="mt-8 text-small text-faint">
+      {/* `text-muted`, not `text-faint`: this line sits on the panel's ink-850, where
+          faint measures 4.25:1 — under the AA floor for small text (ticket 08, M3).
+          Muted is ≈6.6:1 on ink-850. Faint is only safe on ink-950. */}
+      <p className="mt-8 text-small text-muted">
         Forgot something?{' '}
         <a
           className="text-signal transition-colors hover:text-signal-hi"
@@ -281,8 +284,15 @@ type FieldProps = {
   value?: string
 }
 
+/**
+ * No `focus:outline-none` here (ticket 08, M5): an errored field already wears the signal
+ * border at rest, so the border swap alone left rest and focused computed-identical —
+ * a keyboard user sent back to fix a field got zero confirmation of where they were.
+ * The fields wear the global 2px `:focus-visible` ring like every other stop, on top of
+ * the ink-700 → signal border swap.
+ */
 const INPUT =
-  'w-full border border-ink-700 bg-ink-950 px-4 py-3 text-body text-paper transition-colors placeholder:text-faint hover:border-faint focus:border-signal focus:outline-none'
+  'w-full border border-ink-700 bg-ink-950 px-4 py-3 text-body text-paper transition-colors placeholder:text-faint hover:border-faint focus:border-signal'
 
 function Field({
   autoComplete,

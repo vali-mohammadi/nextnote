@@ -4,7 +4,7 @@ import NextLink from 'next/link'
 import React from 'react'
 
 import { pad2, populated } from '@/blocks'
-import { Body, Eyebrow, Heading, Lede, Section } from '@/components'
+import { Body, Eyebrow, Heading, Lede, Reveal, Section } from '@/components'
 import type { Media, Team } from '@/payload-types'
 
 import { pageContext } from '../lib/context'
@@ -85,7 +85,11 @@ export default async function BlogIndexPage() {
       {posts.length === 0 ? (
         <Body className="mt-14">Nothing published yet.</Body>
       ) : (
-        <ul className="mt-14 border-t border-ink-800">
+        /* The same listing grammar as `/work` and the `/` index rows (ticket 08, M2):
+           rows cascade in at the house 60ms step, the row surface lifts to ink-900 on
+           hover AND focus, and the title's signal commit has its focus twin. The
+           surface fills the cell between the row's own hairlines exactly. */
+        <Reveal as="ul" className="mt-14 border-t border-ink-800" stagger={60}>
           {posts.map((post) => {
             const date = formatDate(post.publishedAt)
             // `author` and `heroImage` are both single relationships — ON DELETE SET NULL —
@@ -96,7 +100,7 @@ export default async function BlogIndexPage() {
             return (
               <li className="border-b border-ink-800" key={post.id}>
                 <NextLink
-                  className="group grid gap-5 py-9 transition-colors md:grid-cols-12 md:gap-8"
+                  className="group grid gap-5 py-9 transition-colors hover:bg-ink-900 focus-visible:bg-ink-900 md:grid-cols-12 md:gap-8"
                   href={`/blog/${post.slug}`}
                 >
                   {image?.url ? (
@@ -126,7 +130,7 @@ export default async function BlogIndexPage() {
 
                     <Heading
                       as="h2"
-                      className="mt-4 transition-colors group-hover:text-signal"
+                      className="mt-4 transition-colors group-hover:text-signal group-focus-visible:text-signal"
                       size="h2"
                     >
                       {post.title}
@@ -140,7 +144,7 @@ export default async function BlogIndexPage() {
               </li>
             )
           })}
-        </ul>
+        </Reveal>
       )}
     </Section>
   )

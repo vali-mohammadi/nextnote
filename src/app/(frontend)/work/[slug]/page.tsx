@@ -110,9 +110,17 @@ export default async function CaseStudyPage({ params }: RouteParams) {
               /* Keyed on the label, never on `result.id`: an array row under versions
                  carries a different id shape than a live row. */
               <div className="bg-ink-950 py-8 md:pr-8" key={`${index}-${result.label}`}>
-                <span className="text-eyebrow text-faint tabular-nums">{ordinal(index)}</span>
-                <dd className="mt-4">
-                  <Heading as="span" className="block text-signal" size="h1">
+                {/* The ordinal lives INSIDE the <dd> (ticket 08, M7): a `<div>` child of a
+                    <dl> may contain only dt/dd content, so a bare span here made the list
+                    ill-formed — screen readers could mis-pair term and definition, and
+                    Lighthouse's `definition-list` audit failed on it. `aria-hidden`
+                    keeps it decorative; `block` + the moved `mt-4` keep the rendered
+                    ordinal → value → label stack identical. */}
+                <dd>
+                  <span aria-hidden className="block text-eyebrow text-faint tabular-nums">
+                    {ordinal(index)}
+                  </span>
+                  <Heading as="span" className="mt-4 block text-signal" size="h1">
                     {result.value}
                   </Heading>
                 </dd>

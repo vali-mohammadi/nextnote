@@ -53,12 +53,18 @@ const HEADING_SIZE: Record<HeadingSize, string> = {
 /**
  * Display-face heading. Level and size are separate props on purpose: a visually
  * huge line is often not an `<h1>`, and an `<h1>` is often not display-sized.
+ *
+ * `text-balance` (ticket 08, responsive pass): measured against every route at nine
+ * widths, it removes the one-word orphan from wrapping headings — post titles at 375
+ * went 30% → 100% last-line fill, the `/services` FAQ heading 47% → 100% at 1024+ —
+ * and is a no-op on the display heroes, whose line structure is authored. Unsupported
+ * browsers simply ignore it.
  */
 export function Heading({ as = 'h2', children, className, id, size = 'h2' }: HeadingProps) {
   const Tag = as
 
   return (
-    <Tag className={cn('font-display', HEADING_SIZE[size], className)} id={id}>
+    <Tag className={cn('font-display text-balance', HEADING_SIZE[size], className)} id={id}>
       {children}
     </Tag>
   )
@@ -72,11 +78,16 @@ export type LedeProps = {
   className?: string
 }
 
-/** The standfirst paragraph under a heading. Muted (7.27:1), body face. */
+/**
+ * The standfirst paragraph under a heading. Muted (7.27:1), body face.
+ * `text-pretty` (ticket 08, responsive pass): ledes are short enough that their last
+ * line is often one word — measured 11–23% last-line fill at phone widths across five
+ * routes; `pretty` pulls a word down without ever changing the line count.
+ */
 export function Lede({ as = 'p', children, className }: LedeProps) {
   const Tag = as
 
-  return <Tag className={cn('text-lede text-muted', className)}>{children}</Tag>
+  return <Tag className={cn('text-lede text-pretty text-muted', className)}>{children}</Tag>
 }
 
 /* ------------------------------------------------------------------- Body -- */

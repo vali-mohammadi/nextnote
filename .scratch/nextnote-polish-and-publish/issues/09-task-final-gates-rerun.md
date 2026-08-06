@@ -1,7 +1,7 @@
 # Final gates re-run after all changes
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01, 08
 Parent: [Map: nextnote polish & publish](../map.md)
 Port: 3180 · May reseed: yes (must leave DB seeded)

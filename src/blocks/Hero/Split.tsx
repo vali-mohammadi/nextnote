@@ -18,6 +18,14 @@ import { DisplayText } from '../text'
  * motion idea per block. Above the fold both observers fire on load, which is the
  * intended read. The accent word gets no treatment of its own — it rises with its
  * line, once.
+ *
+ * The 240ms beat is scoped to `lg+` (ticket 08, L2): it choreographs the two-column
+ * read, and below `lg` the facts stack UNDER the claim — there the delay was a dead
+ * wait on scroll-entry (up to ~700ms of empty hairline rows on short phones). The
+ * delay rides the `--reveal-delay` variable via className rather than the prop —
+ * the prop is the same variable set inline, so it cannot carry a breakpoint — and
+ * the reduced-motion block still flattens it to 0s at every width (it zeroes
+ * `transition-delay` itself, not the variable).
  */
 export function HeroSplit({ block, rule }: { block: HeroBlock; rule: boolean }) {
   const facts = block.facts ?? []
@@ -44,7 +52,7 @@ export function HeroSplit({ block, rule }: { block: HeroBlock; rule: boolean }) 
         </Reveal>
 
         {facts.length > 0 ? (
-          <Reveal className="lg:col-span-4 lg:col-start-9" delay={240}>
+          <Reveal className="lg:col-span-4 lg:col-start-9 lg:[--reveal-delay:240ms]">
             <dl className="text-small">
               {facts.map((fact, index) => (
                 /* Keyed on the label, not on `fact.id`: array rows under versions carry a

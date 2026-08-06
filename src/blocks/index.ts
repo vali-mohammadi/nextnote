@@ -27,6 +27,10 @@ export type { BlockLink, BlockLinksProps } from './link'
 export { SectionHeading } from './SectionHeading'
 export type { SectionHeadingProps } from './SectionHeading'
 
+/** The case-study row treatment, shared by the `/` showcase Index and `/work` (ticket 08, M1). */
+export { CaseStudyRows } from './CaseStudyShowcase/Rows'
+export type { CaseStudyRowsProps } from './CaseStudyShowcase/Rows'
+
 /** `services.icon` → the design system's `IconName`, with a compile-time drift check. */
 export { iconName } from './icon'
 

@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
 
-import NextLink from 'next/link'
 import React from 'react'
 
-import { pad2 } from '@/blocks'
+import { CaseStudyRows, pad2 } from '@/blocks'
 import { Body, Container, Eyebrow, Heading, Lede, Link, Section } from '@/components'
 
 import { pageContext } from '../lib/context'
@@ -69,47 +68,16 @@ export default async function WorkIndexPage() {
           </Lede>
         </Container>
 
+        {/* The rows are the SAME component the `/` showcase renders (ticket 08, M1):
+            hover/focus surface, title/metric lean, contrast lifts and reveal stagger
+            all come from `CaseStudyRows` — the two listings can no longer drift.
+            `h2` here because this page's `h1` is the literal heading above. */}
         {caseStudies.length === 0 ? (
           <Container className="py-section">
             <Body>Nothing published yet.</Body>
           </Container>
         ) : (
-          <div className="mt-12 border-t border-ink-800">
-            {caseStudies.map((caseStudy) => {
-              const headline = caseStudy.results?.[0]
-
-              return (
-                <div className="border-b border-ink-800" key={caseStudy.id}>
-                  <NextLink
-                    className="group block transition-colors hover:bg-ink-900"
-                    href={`/work/${caseStudy.slug}`}
-                  >
-                    <Container className="grid gap-2 py-9 md:grid-cols-12 md:items-baseline md:gap-6">
-                      <Heading
-                        as="h2"
-                        className="transition-colors group-hover:text-signal md:col-span-4"
-                        size="h1"
-                      >
-                        {caseStudy.clientName}
-                      </Heading>
-                      <p className="text-small text-faint md:col-span-2">
-                        {caseStudy.industry ?? ''}
-                      </p>
-                      <Body className="md:col-span-4">{caseStudy.summary ?? ''}</Body>
-                      <p className="text-small md:col-span-2 md:text-right">
-                        {headline ? (
-                          <>
-                            <span className="text-signal">{headline.value}</span>{' '}
-                            <span className="text-faint">{headline.label}</span>
-                          </>
-                        ) : null}
-                      </p>
-                    </Container>
-                  </NextLink>
-                </div>
-              )
-            })}
-          </div>
+          <CaseStudyRows caseStudies={caseStudies} headingLevel="h2" />
         )}
       </Section>
 

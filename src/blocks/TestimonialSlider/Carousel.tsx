@@ -76,16 +76,23 @@ export function TestimonialCarousel({
             width is constant — the length flows from the old dot to the new one as the
             slide actually changes, never ahead of it. Width is the one non-token length
             animated here, so it carries the recorded PRM escape hatch: under reduced
-            motion only the color fades. */}
-        <div className="flex items-center gap-2">
+            motion only the color fades.
+
+            HIT AREAS (ticket 08, M6): the dot VISUAL stays 10×6 (24×6 active) but the
+            invisible `before:` pseudo extends every button to ≥24×24 CSS px — the WCAG
+            2.5.8 floor, and the one audit holding `/` at 96. The `gap-3.5` (14px) is
+            the geometric minimum that keeps the expanded hit boxes from overlapping:
+            each extends 7px into the gap, so neighbours meet edge-to-edge with no dead
+            zone and no ambiguous overlap. */}
+        <div className="flex items-center gap-3.5">
           {labels.map((label, index) => (
             <button
               aria-current={index === active}
               aria-label={`Show the testimonial from ${label}`}
               className={
                 index === active
-                  ? 'h-1.5 w-6 bg-signal transition-[width,background-color] motion-reduce:transition-[background-color]'
-                  : 'h-1.5 w-2.5 bg-ink-700 transition-[width,background-color] hover:bg-faint motion-reduce:transition-[background-color]'
+                  ? 'relative h-1.5 w-6 bg-signal transition-[width,background-color] before:absolute before:-inset-x-1.75 before:-inset-y-2.25 motion-reduce:transition-[background-color]'
+                  : 'relative h-1.5 w-2.5 bg-ink-700 transition-[width,background-color] before:absolute before:-inset-x-1.75 before:-inset-y-2.25 hover:bg-faint motion-reduce:transition-[background-color]'
               }
               key={`${index}-${label}`}
               onClick={() => setActive(index)}
@@ -94,16 +101,18 @@ export function TestimonialCarousel({
           ))}
         </div>
 
+        {/* Same M6 treatment: the glyphs stay `text-small`, the pseudo takes each
+            button from 14×20 to 30×36; the 20px gap leaves 4px between hit boxes. */}
         <div className="flex items-center gap-5 text-small">
           <button
-            className="text-muted transition-colors hover:text-paper"
+            className="relative text-muted transition-colors before:absolute before:-inset-2 hover:text-paper"
             onClick={() => step(-1)}
             type="button"
           >
             &larr; <span className="sr-only">Previous testimonial</span>
           </button>
           <button
-            className="text-muted transition-colors hover:text-paper"
+            className="relative text-muted transition-colors before:absolute before:-inset-2 hover:text-paper"
             onClick={() => step(1)}
             type="button"
           >

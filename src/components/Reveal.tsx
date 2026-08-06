@@ -48,7 +48,16 @@ export type RevealProps = {
   as?: RevealElement
   children?: React.ReactNode
   className?: string
-  /** Extra delay in ms before the reveal starts, once in view. Default 0. */
+  /**
+   * Extra delay in ms before the reveal starts, once in view. Default 0.
+   *
+   * This prop is exactly the `--reveal-delay` CSS variable, set inline — so a
+   * delay that should only exist at some breakpoint is spelled through
+   * `className` instead (e.g. `lg:[--reveal-delay:240ms]`, the split hero's
+   * facts column). Same variable, same reduced-motion flattening (the PRM
+   * block zeroes `transition-delay` itself); do not use both spellings on one
+   * element — the inline prop would win at every width.
+   */
   delay?: number
   /**
    * Gap in ms between direct children. Its presence switches to stagger mode;

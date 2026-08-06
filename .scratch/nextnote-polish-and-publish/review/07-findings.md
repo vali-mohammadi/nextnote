@@ -7,6 +7,8 @@ Every finding below was reproduced at least twice (independent runs or source + 
 STATUS: **COMPLETE.** Counts: **0 high · 7 medium · 1 low.** No unresolved high-severity issue — the map's design-review gate is green.
 For ticket 08: every finding carries route + width + reproduction + a one-line fix; M1/M2 are the same seam and can land as one change; M4's fix belongs in both files it names.
 
+TICKET 08 DISPOSITION: **all 7 mediums + the 1 low FIXED** (each finding below carries its `FIXED (how)` marker inline). Re-verified after the fixes: Lighthouse accessibility **100** on both `/` and `/work/ostgard` (was 96/96; zero failed audits), M3 line re-measured **6.63:1**, M4 industry **6.98:1** on the hovered ink-900, M5 rest-vs-focused computed styles differ on an errored field. Full verification log in ticket 08's `## Answer`.
+
 Severity scale: **high** = ships-wrong · **medium** = seam · **low** = taste.
 
 ---
@@ -19,7 +21,7 @@ _None found so far._
 
 ## Medium
 
-### M1. `/work` rows: keyboard gets nothing, pointer gets a flatter copy of the `/` block rows — the house focus rule breaks on a top-nav route
+### M1. — **FIXED (ticket 08, via extraction)**: the row treatment was extracted into a shared server component `src/blocks/CaseStudyShowcase/Rows.tsx` (`CaseStudyRows`, exported from `@/blocks`), consumed by BOTH the block Index and `/work` — the two listings can no longer drift. `/work` therefore gains the full treatment: `focus-visible:bg-ink-900` twin on the row link, title/metric lean with `group-focus-visible:` twins, and the `<Reveal stagger={60}>` entrance. `headingLevel` prop keeps the document outline right (`h3` under the block's section `h2`, `h2` under `/work`'s page `h1`). Keyboard-walk verified: see ticket 08's Answer. — `/work` rows: keyboard gets nothing, pointer gets a flatter copy of the `/` block rows — the house focus rule breaks on a top-nav route
 
 - **Route/width:** `/work`, all widths (hover ≥768; focus everywhere).
 - **Measured (twice, decontaminated — mouse parked before focus):**
@@ -30,14 +32,14 @@ _None found so far._
 - **Why it matters:** ticket 05's recorded house rule — "every `group-hover:` has a `group-focus-visible:` twin" — breaks on one of the four primary nav destinations, and the same rows one click from `/` behave differently for no reason a visitor can see.
 - **Suggested fix:** port the `CaseStudyIndex` row treatment (focus twins + title/metric lean + `<Reveal stagger={60}>`) onto `/work`'s rows, or extract a shared row component consumed by both.
 
-### M2. `/blog` rows are the flattest listing on the site: no hover surface, no focus feedback, no entrance
+### M2. — **FIXED (ticket 08)**: the row link gained `hover:bg-ink-900 focus-visible:bg-ink-900` (the surface fills the cell between the row's own hairlines exactly — this listing is contained, so the surface matches the hairline width rather than bleeding past it), the title gained its `group-focus-visible:text-signal` twin, and the `<ul>` became `<Reveal as="ul" stagger={60}>` so the rows cascade like every other listing. Kept the blog rows as their own markup (not merged into `CaseStudyRows`) — different data shape (image/byline/excerpt vs industry/metric), only the grammar is shared. Verified in-browser: see ticket 08's Answer. — `/blog` rows are the flattest listing on the site: no hover surface, no focus feedback, no entrance
 
 - **Route/width:** `/blog`, all widths.
 - **Measured (twice):** hover → `rowBg: rgba(0,0,0,0)` (no surface lift anywhere), title → signal; focus-visible → row transparent AND title stays paper — zero row feedback beyond the global outline. `[data-reveal]` count: 0.
 - **Source:** `src/app/(frontend)/blog/page.tsx` line 99 (row link carries `transition-colors` but no `hover:bg-*`), line 129 (`group-hover:text-signal`, no focus twin).
 - **Suggested fix:** minimum parity: `hover:bg-ink-900 focus-visible:bg-ink-900` on the row link + `group-focus-visible:text-signal` on the title; consider the same `<Reveal stagger={60}>` the block listings use.
 
-### M3. Contact success panel: closing line is `text-small text-faint` on `bg-ink-850` — measured 4.25:1, fails AA for small text
+### M3. — **FIXED (ticket 08)**: `text-faint` → `text-muted` on the closing line, with a comment recording that faint is only safe on ink-950. Re-measured in-browser: see ticket 08's Answer. — Contact success panel: closing line is `text-small text-faint` on `bg-ink-850` — measured 4.25:1, fails AA for small text
 
 - **Route/width:** `/contact` success state, all widths.
 - **Measured (twice: independent hex arithmetic + in-browser computed styles on the live panel):** the "Forgot something?" line computes `rgb(122,122,132)` on panel bg `rgb(22,22,27)` → **4.25:1**, under the 4.5:1 floor. `--color-faint` was measured to 4.66:1 against ink-950 and the palette docblock calls that "the floor for AA small text" — the panel surface is ink-850, two steps lighter. New colour combination from ticket 06.
@@ -45,7 +47,7 @@ _None found so far._
 - **Source:** `src/app/(frontend)/contact/EnquiryForm.tsx` line 254.
 - **Suggested fix:** `text-faint` → `text-muted` on that one line (muted ≈6.6:1 on ink-850). Same check applies to any future faint-on-850 pairing.
 
-### M5. An errored form field has NO visible focus indicator — the focus ring disappears exactly where the error flow sends you
+### M5. — **FIXED (ticket 08)**: dropped `focus:outline-none` from the shared `INPUT` class, so the fields wear the global 2px signal `:focus-visible` ring (at 2px offset) on top of the border swap — the one treatment every other stop on the site already wears. Errored-field rest vs focused computed styles verified different: see ticket 08's Answer. — An errored form field has NO visible focus indicator — the focus ring disappears exactly where the error flow sends you
 
 - **Route/width:** `/contact` error state, all widths, keyboard.
 - **Measured (twice, with the 150ms colour transition allowed to settle):** the shared input class is `focus:border-signal focus:outline-none` — the global 2px `:focus-visible` outline is suppressed and the 1px border-colour swap ink-700→signal is the entire focus treatment. On a field that failed validation the border is **already signal at rest** (`error && 'border-signal'`), so rest and focused states are computed-identical: `{border: rgb(255,59,47), outline: none, boxShadow: none}` both ways, while `:focus-visible` matches. A keyboard user re-entering the errored message field gets zero visual confirmation of where they are — in the one flow where the site has just told them to go fix that field.
@@ -53,21 +55,21 @@ _None found so far._
 - **Source:** `src/app/(frontend)/contact/EnquiryForm.tsx` line 285 (`INPUT` const) + line 306 (`error && 'border-signal'`).
 - **Suggested fix:** don't suppress the ring — drop `focus:outline-none` (the global 2px signal outline at 2px offset reads fine on these fields), or keep it and add `focus-visible:outline-2 focus-visible:outline-signal` so the errored state still has a distinct focus affordance. (Clean fields pass today: ink-700→signal border change confirmed.)
 
-### M4. Hovered index rows drop the industry column below AA: faint on ink-900 = 4.47:1
+### M4. — **FIXED (ticket 08)**: the industry `<p>` in the shared `CaseStudyRows` component gained `transition-colors group-hover:text-muted group-focus-visible:text-muted`, mirroring the metric label — and because M1's extraction made both listings render this one component, the fix lands on `/` and `/work` in one place. Re-measured hovered contrast in-browser: see ticket 08's Answer. — Hovered index rows drop the industry column below AA: faint on ink-900 = 4.47:1
 
 - **Route/width:** `/` (caseStudyShowcase index) and `/work`, ≥768, hover + focus states.
 - **Measured (twice, in-browser computed styles):** row hover lifts bg to `rgb(16,16,20)` (ink-900); the `text-small text-faint` industry column stays `rgb(122,122,132)` → **contrast 4.47:1**, under the 4.5:1 AA floor the palette treats as binding. The metric *label* was given exactly this fix (lifts to muted → measured 6.98:1 on the hovered bg); the industry column was missed. Same 4.47:1 on `/work` rows.
 - **Source:** `src/blocks/CaseStudyShowcase/Index.tsx` lines 65–67; `src/app/(frontend)/work/page.tsx` lines 95–97.
 - **Suggested fix:** add `transition-colors group-hover:text-muted group-focus-visible:text-muted` to the industry `<p>`, mirroring the metric label.
 
-### M6. Carousel controls fail WCAG 2.5.8 target size — and it is the only thing holding `/` below a perfect accessibility score
+### M6. — **FIXED (ticket 08)**: visuals unchanged; every control gains an invisible `before:absolute` hit extension — dots `-inset-x-1.75 -inset-y-2.25` (10×6 → 24×24; active 24×6 → 38×24), arrows `-inset-2` (14×20 → 30×36). Dot row gap 8px → 14px (`gap-3.5`): the geometric minimum at which 24px-wide hit boxes cannot overlap (centres were 18px apart; no gap keeps 10px dots, 8px gaps AND non-overlapping 24px targets). Deviation from the suggested "≥8px spacing between hit areas": that needs a 22px gap, a visible redesign of the row — tangent hit boxes satisfy WCAG 2.5.8 by SIZE (spacing exception not relied on), leave no dead zone, and Lighthouse `target-size` passes: see ticket 08's Answer. — Carousel controls fail WCAG 2.5.8 target size — and it is the only thing holding `/` below a perfect accessibility score
 
 - **Route/width:** `/` testimonial slider; most acute at 375.
 - **Measured (twice: in-browser boxes + Lighthouse):** dots are **10×6 px** (24×6 active); prev/next arrows are **14×20 px**. WCAG 2.5.8 (AA) asks 24×24 CSS px. Lighthouse independently fails its `target-size` audit on exactly these buttons — the one failed audit on `/`, and the reason Accessibility reads 96 instead of 100.
 - **Source:** `TestimonialSlider/Carousel.tsx` — `h-1.5 w-2.5`/`w-6` dots, bare `text-small` arrow buttons; no padding, no expanded hit area.
 - **Suggested fix:** keep the visual size, expand the hit area (`relative before:absolute before:-inset-2` on dot/arrow buttons, or padding + negative margin), and add ≥8px effective spacing between dot hit areas.
 
-### M7. `/work/[slug]` metrics band: invalid `<dl>` grouping — a bare ordinal `<span>` sits directly in the group `<div>`
+### M7. — **FIXED (ticket 08)**: the ordinal moved inside the `<dd>` as an `aria-hidden` block-level first child (its classes kept; the `mt-4` moved from the old `<dd>` onto the value heading, so the rendered stack is pixel-identical). Group divs now contain only dd+dt, matching the statsBand shape that passes. Lighthouse `definition-list` re-run: see ticket 08's Answer. — `/work/[slug]` metrics band: invalid `<dl>` grouping — a bare ordinal `<span>` sits directly in the group `<div>`
 
 - **Route/width:** all four `/work/[slug]` pages, all widths.
 - **Measured (twice: Lighthouse `definition-list` audit fails on `dl.mt-8` with "div > span"; confirmed in source):** each metric group renders `<div><span>{ordinal}</span><dd>…</dd><dt>…</dt></div>`. Per the HTML spec a `<div>` child of `<dl>` may contain only dt/dd content, so the bare ordinal span makes the list ill-formed — screen readers can mis-associate the term/definition pairs, Lighthouse holds Accessibility at 96 on the detail route, and this Lighthouse build also flags its a11y tree check because of it. (The home statsBand passes — its groups contain only dd+dt.)
@@ -80,7 +82,7 @@ _None found so far._
 
 ### L1. (Promoted to M6 after Lighthouse corroboration — see above.)
 
-### L2. Split-hero facts column: the 240ms delay is choreography for a layout that isn't on screen below `lg`, and on short phones it becomes a dead wait
+### L2. — **FIXED (ticket 08, per the suggested fix)**: dropped the `delay={240}` prop, added `lg:[--reveal-delay:240ms]` to the facts `<Reveal className>`. Mechanism recorded as a small extension of the Reveal contract (in `Reveal.tsx`'s prop docs): the `delay` prop IS the `--reveal-delay` variable set inline, so breakpoint-scoped delays are spelled through `className` — same variable, and PRM still flattens it because the reduced-motion block zeroes `transition-delay` itself, not the variable (verified under emulation: see ticket 08's Answer). — Split-hero facts column: the 240ms delay is choreography for a layout that isn't on screen below `lg`, and on short phones it becomes a dead wait
 
 - **Route/width:** `/` at 375 (and every width <1024).
 - **Measured (twice):** at 375×812 the facts top edge sits at 681px — inside the IO's fire-on-load band, so the 240ms beat lands as designed. At **375×667** the wrapper is `pending` below the fold and enters **by scroll**, where it waits a computed `transition-delay: 0.24s` and then fades for 450ms — up to ~700ms of empty hairline rows for a column that, stacked under the claim, is not being "read in parallel" with anything.
