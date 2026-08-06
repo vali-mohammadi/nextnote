@@ -8,7 +8,11 @@ Port: none · May reseed: NO
 
 ## Question
 
-Nothing to decide — the decisions were made by the user at charting: **private** repo, name **`nextnote`**, owner **`kave-me`**, MIT. `gh` is authed over SSH. Everything is already committed on `main` by the orchestrator before this ticket starts.
+Nothing to decide — the decisions were made by the user at charting: **private** repo, name **`nextnote`**, MIT. `gh` is authed over SSH.
+
+> **Partially resolved early, by direct user instruction mid-wave-2.** The user asked for the push before the review/gates waves, so the orchestrator executed it at commit `87494c7`: repo created at **`github.com/vali-mohammadi/nextnote`** (the `gh` keyring *labels* the account `kave-me`, but the active token's login is `vali-mohammadi` — the owner-prefixed create 404'd and the unprefixed form landed in the right namespace). Private ✓, description + all 12 topics applied from `repo-meta.md` ✓, local HEAD == remote HEAD ✓, README's 3 mermaid fences present on the remote ✓, and pre-flight confirmed zero tracked `media/`, `.env`, or `*.db` files. **LICENSE says `kave-me`** per the charting-time label — flag to the user; one-line fix if wanted.
+>
+> **Remaining for this ticket when it runs after gates:** the CI feasibility call (item 4), a final `git push` so the remote carries waves 3–5, re-verifying the rendered README after any ticket-08/09 edits, and confirming repo settings still match. Item 3's full visual render check couldn't be done in the in-app browser (private repo, no GitHub session) — the fence-count API check stood in; note that limitation.
 
 1. `gh repo create kave-me/nextnote --private --source . --push` (adjust flags to the current gh; verify the remote and the push landed with `gh repo view` + branch comparison).
 2. Apply `.scratch/nextnote-polish-and-publish/assets/repo-meta.md` verbatim: description via `gh repo edit --description`, topics via `--add-topic` (one per topic).

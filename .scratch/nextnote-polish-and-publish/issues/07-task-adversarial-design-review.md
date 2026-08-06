@@ -1,7 +1,7 @@
 # Adversarial design & motion review at five widths
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 04, 05, 06
 Parent: [Map: nextnote polish & publish](../map.md)
 Port: 3160 · May reseed: NO (DB read-only)
