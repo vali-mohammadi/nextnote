@@ -1,0 +1,73 @@
+# Minimal CI: lint → typecheck → seed → build → verify seed → integration tests.
+#
+# Order is load-bearing: the build REQUIRES a seeded database — generateStaticParams
+# reads pages/posts/case-study slugs out of SQLite at build time — so `pnpm seed`
+# must precede `pnpm build`. The integration tests read the same seeded db.
+#
+# Env: the app needs only DATABASE_URL, PAYLOAD_SECRET, PREVIEW_SECRET. All three
+# are dummies here — the db is a throwaway file created by the seed, and the
+# secrets sign nothing that outlives the job.
+#
+# pnpm: pinned by the `packageManager` field in package.json, which
+# pnpm/action-setup reads — do NOT also pass a `version` input here, the action
+# errors on two sources of truth. Build scripts (sharp, esbuild, …) run headlessly
+# because pnpm-workspace.yaml commits the `allowBuilds` allowlist; pnpm never
+# prompts in CI.
+#
+# libsql ships prebuilt binaries for linux x64 (@libsql/linux-x64-gnu in the
+# lockfile), so no native toolchain is needed.
+#
+# e2e (Playwright) is deliberately OMITTED: the whole pipeline below costs well
+# under a minute of compute locally, while `playwright install --with-deps
+# chromium` plus a dev-server boot would dominate the run. Add it later as a
+# separate job if the trade-off changes.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: file:./ci.db
+      PAYLOAD_SECRET: ci-dummy-payload-secret
+      PREVIEW_SECRET: ci-dummy-preview-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Seed (throwaway ci.db)
+        run: pnpm seed
+
+      - name: Build (reads the seeded db)
+        run: pnpm build
+
+      - name: Verify seed
+        run: pnpm verify:seed
+
+      - name: Integration tests
+        run: pnpm test:int

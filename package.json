@@ -1,9 +1,10 @@
 {
   "name": "nextnote",
   "version": "1.0.0",
-  "description": "A blank template to get started with Payload 3.0",
+  "description": "Next.js 16 + Payload CMS 3 agency-site POC on SQLite",
   "license": "MIT",
   "type": "module",
+  "packageManager": "pnpm@11.10.0",
   "scripts": {
     "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=8000\" next build",
     "dev": "cross-env NODE_OPTIONS=--no-deprecation next dev",
@@ -54,7 +55,7 @@
     "vitest": "4.0.18"
   },
   "engines": {
-    "node": "^18.20.2 || >=20.9.0",
-    "pnpm": "^9 || ^10 || ^11"
+    "node": "22.x",
+    "pnpm": "^11"
   }
 }
