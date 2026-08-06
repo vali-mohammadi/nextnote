@@ -1,5 +1,6 @@
 # nextnote
 
+[![CI](https://github.com/vali-mohammadi/nextnote/actions/workflows/ci.yml/badge.svg)](https://github.com/vali-mohammadi/nextnote/actions/workflows/ci.yml)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16.2-black?logo=nextdotjs)
 ![Payload CMS 3](https://img.shields.io/badge/Payload-3.87-000)
 ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind-4.3-38bdf8?logo=tailwindcss&logoColor=white)
