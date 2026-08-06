@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { Heading, Lede, Link, Section } from '@/components'
+import { Eyebrow, Heading, Lede, Link, Reveal, Section } from '@/components'
 
 /**
  * The boundary `notFound()` renders when no `caseStudies` document has this slug.
@@ -13,16 +13,24 @@ import { Heading, Lede, Link, Section } from '@/components'
 export default function CaseStudyNotFound() {
   return (
     <Section>
-      <Heading as="h1" size="h1">
-        No such case study.
-      </Heading>
-      <Lede className="mt-6 max-w-measure">
-        Either the link is wrong or the write-up is not published yet. The index has
-        everything that is.
-      </Lede>
-      <Link className="mt-10" href="/work" variant="accent">
-        All work
-      </Link>
+      <Reveal className="flex flex-col items-center text-center">
+        <Eyebrow>404</Eyebrow>
+        <Heading as="h1" className="mt-8" size="display">
+          No such case study.
+        </Heading>
+        <Lede className="mt-6 max-w-measure">
+          Either the link is wrong or the write-up is not published yet. The index has
+          everything that is.
+        </Lede>
+        <div className="mt-12 flex flex-col items-center gap-4 xs:flex-row">
+          <Link href="/work" variant="accent">
+            All work
+          </Link>
+          <Link href="/" variant="quiet">
+            Back to the front page &rarr;
+          </Link>
+        </div>
+      </Reveal>
     </Section>
   )
 }

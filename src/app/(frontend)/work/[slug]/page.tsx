@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation'
 import React from 'react'
 
 import { iconName, ordinal, populated, RichText } from '@/blocks'
-import { Body, Eyebrow, Heading, Icon, Lede, Link, Measure, Section } from '@/components'
+import { Body, Eyebrow, Heading, Icon, Lede, Link, Measure, Reveal, Section } from '@/components'
 import type { Media, Service } from '@/payload-types'
 
 import { buildContext, pageContext } from '../../lib/context'
@@ -125,9 +125,13 @@ export default async function CaseStudyPage({ params }: RouteParams) {
 
       {caseStudy.body ? (
         <Section rule>
-          <Measure as="article">
-            <RichText className={LONG_FORM} data={caseStudy.body} />
-          </Measure>
+          {/* ONE reveal for the whole write-up — a reading surface enters as a unit and
+              then stays still; individual paragraphs never animate (ticket 06). */}
+          <Reveal>
+            <Measure as="article">
+              <RichText className={LONG_FORM} data={caseStudy.body} />
+            </Measure>
+          </Reveal>
         </Section>
       ) : null}
 

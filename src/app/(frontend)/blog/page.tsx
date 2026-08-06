@@ -9,6 +9,7 @@ import type { Media, Team } from '@/payload-types'
 
 import { pageContext } from '../lib/context'
 import { formatDate } from '../lib/format'
+import { SITE_OG_IMAGE } from '../lib/metadata'
 import { findPosts } from '../lib/queries'
 
 /**
@@ -41,9 +42,24 @@ import { findPosts } from '../lib/queries'
  * `author` is still nullable here: single relationships are ON DELETE SET NULL, so a
  * removed team member leaves the post standing with no byline rather than orphaning it.
  */
+/**
+ * `openGraph` is restated rather than inherited: Next merges metadata shallowly, so
+ * WITHOUT this key the route would inherit the layout's whole `openGraph` object — the
+ * site og:title under a "Journal" page title. Restating it means restating the image and
+ * siteName too, since the layout's are replaced along with the rest.
+ */
+const BLOG_DESCRIPTION =
+  'Notes from the studio on positioning, naming and design systems. Occasional, and about the work rather than about us.'
+
 export const metadata: Metadata = {
-  description:
-    'Notes from the studio on positioning, naming and design systems. Occasional, and about the work rather than about us.',
+  description: BLOG_DESCRIPTION,
+  openGraph: {
+    description: BLOG_DESCRIPTION,
+    images: [SITE_OG_IMAGE],
+    siteName: 'Halyard',
+    title: 'Journal — Halyard',
+    type: 'website',
+  },
   title: 'Journal',
 }
 

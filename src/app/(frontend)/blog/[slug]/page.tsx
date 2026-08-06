@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import React from 'react'
 
 import { populated, RichText } from '@/blocks'
-import { Eyebrow, Heading, Lede, Link, Measure, Section } from '@/components'
+import { Eyebrow, Heading, Lede, Link, Measure, Reveal, Section } from '@/components'
 import type { Media, Team } from '@/payload-types'
 
 import { buildContext, pageContext } from '../../lib/context'
@@ -104,9 +104,13 @@ export default async function PostPage({ params }: RouteParams) {
 
       {post.content ? (
         <Section rule>
-          <Measure as="article">
-            <RichText className={LONG_FORM} data={post.content} />
-          </Measure>
+          {/* ONE reveal for the whole article — a reading surface enters as a unit and
+              then stays still; individual paragraphs never animate (ticket 06). */}
+          <Reveal>
+            <Measure as="article">
+              <RichText className={LONG_FORM} data={post.content} />
+            </Measure>
+          </Reveal>
         </Section>
       ) : null}
 

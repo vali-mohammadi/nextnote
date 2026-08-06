@@ -7,6 +7,7 @@ import { pad2 } from '@/blocks'
 import { Body, Container, Eyebrow, Heading, Lede, Link, Section } from '@/components'
 
 import { pageContext } from '../lib/context'
+import { SITE_OG_IMAGE } from '../lib/metadata'
 import { findCaseStudies } from '../lib/queries'
 
 /**
@@ -27,9 +28,19 @@ import { findCaseStudies } from '../lib/queries'
  * session sees five. Nothing here filters on `_status` by hand — the access rule is the
  * filter, which is what makes it impossible to forget on one route out of nine.
  */
+/** Restated for the same shallow-merge reason as `/blog` — see the note there. */
+const WORK_DESCRIPTION =
+  'Selected engagements: positioning, identity, product and websites. Fixed scope, fixed fee, eight to fourteen weeks.'
+
 export const metadata: Metadata = {
-  description:
-    'Selected engagements: positioning, identity, product and websites. Fixed scope, fixed fee, eight to fourteen weeks.',
+  description: WORK_DESCRIPTION,
+  openGraph: {
+    description: WORK_DESCRIPTION,
+    images: [SITE_OG_IMAGE],
+    siteName: 'Halyard',
+    title: 'Selected work — Halyard',
+    type: 'website',
+  },
   title: 'Selected work',
 }
 

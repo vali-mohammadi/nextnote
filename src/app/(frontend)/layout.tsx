@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 
 import React from 'react'
 
@@ -16,6 +16,7 @@ import type { Footer as FooterGlobal, Header as HeaderGlobal } from '@/payload-t
 
 import { pageContext } from './lib/context'
 import { LivePreviewListener } from './lib/LivePreviewListener'
+import { SITE_OG_IMAGE } from './lib/metadata'
 import { PreviewBanner } from './lib/PreviewBanner'
 import { findFooter, findHeader } from './lib/queries'
 
@@ -28,20 +29,55 @@ import { findFooter, findHeader } from './lib/queries'
  */
 import './globals.css'
 
+const SITE_TITLE = 'Halyard — brand, product & digital strategy'
+const SITE_DESCRIPTION =
+  'Halyard is a brand, product and digital strategy studio. You already have the thing. We make it legible.'
+
 export const metadata: Metadata = {
-  description:
-    'Halyard is a brand, product and digital strategy studio. You already have the thing. We make it legible.',
+  description: SITE_DESCRIPTION,
   /**
-   * Set so the relative media URLs the SEO tab produces (`/api/media/file/…`) resolve to
-   * absolute `og:image` URLs. Without it Next warns on every prerendered route and falls
-   * back to a localhost guess.
+   * Set so the relative media URLs the SEO tab produces (`/api/media/file/…`) and the
+   * static `/og.png` resolve to absolute `og:image` URLs. `NEXT_PUBLIC_SERVER_URL` wins
+   * when set; the fallback is the brand's placeholder production domain rather than a
+   * localhost guess, because these URLs are shipped inside the prerendered HTML — a
+   * crawler must never be handed `http://localhost:3000/og.png`. Swap the placeholder for
+   * the real domain (or set the env var) at deploy time.
    */
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SERVER_URL ?? 'http://localhost:3000'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SERVER_URL ?? 'https://halyard.studio'),
+  /**
+   * Site-wide defaults, inherited AS A WHOLE by routes that do not declare their own
+   * `openGraph` (the `/blog` and `/work` indexes restate theirs). Routes that go through
+   * `documentMetadata` replace this object entirely — Next merges metadata shallowly per
+   * top-level key — which is why the terminal image fallback lives in `lib/metadata.ts`
+   * (`SITE_OG_IMAGE`), not only here.
+   */
+  openGraph: {
+    description: SITE_DESCRIPTION,
+    images: [SITE_OG_IMAGE],
+    locale: 'en_GB',
+    siteName: 'Halyard',
+    title: SITE_TITLE,
+    type: 'website',
+  },
   title: {
-    default: 'Halyard — brand, product & digital strategy',
+    default: SITE_TITLE,
     /** Routes that emit an authored `seo.title` opt out of this with `title.absolute`. */
     template: '%s — Halyard',
   },
+  /**
+   * Card type only: no route ever sets `twitter`, so this single key survives every
+   * merge, and the crawler-side fallback fills the rest from `og:*` — declaring
+   * `twitter.images` here WOULD be wrong, since it would pin the static card onto routes
+   * whose `og:image` is their own hero.
+   */
+  twitter: {
+    card: 'summary_large_image',
+  },
+}
+
+/** `theme-color` is viewport territory since Next 14. Ink-950 — the page surface. */
+export const viewport: Viewport = {
+  themeColor: '#0a0a0b',
 }
 
 /* ------------------------------------------------------ globals → chrome props -- */

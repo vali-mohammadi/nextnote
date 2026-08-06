@@ -15,7 +15,8 @@ import type { Media, Page } from '@/payload-types'
  * |               |                   | case study)                                    |
  * | description   | `seo.description` | `summary` (case studies) / `excerpt` (posts) /  |
  * |               |                   | `blurb` (services); pages have no third field   |
- * | image         | `seo.image`       | `heroImage`                                    |
+ * | image         | `seo.image`       | `heroImage`, then the static site card          |
+ * |               |                   | (`SITE_OG_IMAGE`)                              |
  * | robots        | `seo.noIndex`     | indexable                                      |
  *
  * ---------------------------------------------------------------------------
@@ -37,6 +38,24 @@ import type { Media, Page } from '@/payload-types'
  * structure from `seoTab`, so one of them types all four.
  */
 type Seo = NonNullable<Page['seo']>
+
+/**
+ * The site's one static OpenGraph card — `public/og.png`, 1200×630, composed locally from
+ * the palette and the Instrument Serif wordmark (generation transcript in ticket 06's
+ * Answer). Relative on purpose: the layout's `metadataBase` absolutises it.
+ *
+ * It is the TERMINAL image fallback, and it must live here rather than in the layout's
+ * `openGraph` default: Next merges metadata shallowly per top-level key, so any route that
+ * returns its own `openGraph` (every route using `documentMetadata`) replaces the layout's
+ * object wholesale — a layout-level default image would never reach them. Exported for the
+ * two index routes (`/blog`, `/work`) whose metadata is static rather than document-driven.
+ */
+export const SITE_OG_IMAGE = {
+  alt: 'Halyard — brand, product & digital strategy',
+  height: 630,
+  url: '/og.png',
+  width: 1200,
+}
 
 export type DocumentMetadataArgs = {
   /** `summary` / `excerpt` / `blurb`, per the table above. */
@@ -71,6 +90,10 @@ export function documentMetadata({
     description,
     openGraph: {
       description,
+      // The document's image when it has one, the static site card when it does not —
+      // every route always ships an `og:image`. `siteName` is repeated here for the same
+      // shallow-merge reason `SITE_OG_IMAGE` lives here: this object replaces the
+      // layout's `openGraph` wholesale, so anything the layout declares must be restated.
       images: image?.url
         ? [
             {
@@ -80,7 +103,8 @@ export function documentMetadata({
               width: image.width ?? undefined,
             },
           ]
-        : undefined,
+        : [SITE_OG_IMAGE],
+      siteName: 'Halyard',
       title: authoredTitle ?? fallbackTitle,
       type: 'website',
     },
@@ -95,25 +119,24 @@ export function documentMetadata({
  * too, so it needs an answer.
  *
  * ---------------------------------------------------------------------------
- * THE `noindex` IS LOAD-BEARING, because the 404 ships with a 200 status
+ * Misses now return a REAL 404 — the `noindex` stays as belt-and-braces
  * ---------------------------------------------------------------------------
- * Measured on this repo, in dev and against `next start` alike:
+ * History, measured on this repo: while the `[slug]` routes carried `loading.tsx` files,
+ * every miss shipped HTTP 200 with a not-found body —
  *
  *     /work/nope  with work/[slug]/loading.tsx  →  HTTP 200   (not-found body)
  *     /work/nope  with that file removed        →  HTTP 404
  *
- * A `loading.tsx` is a Suspense boundary, so Next streams the shell — and commits the
- * status line — before the page component runs and calls `notFound()`. Moving the
- * `notFound()` up into `generateMetadata` does not help either: since Next 15 metadata is
- * itself streamed into the head rather than blocking the shell (also measured: still 200).
- * So **a streamed loading state and a hard 404 status are mutually exclusive** in the App
- * Router, and this ticket was asked for the loading state.
+ * because a `loading.tsx` is a Suspense boundary: Next streams the shell — and commits the
+ * status line — before the page runs `notFound()`. Moving `notFound()` into
+ * `generateMetadata` does not help (metadata streams too; also measured 200). **A streamed
+ * loading state and a hard 404 status are mutually exclusive** in the App Router.
  *
- * Hence this: the miss is served with `noindex, nofollow` so a crawler is told plainly not
- * to keep it, which is what the 404 status would otherwise have said. Next adds its own
- * `<meta name="robots" content="noindex">` to not-found renders as well, so the mitigation
- * is doubled. Deleting the three `loading.tsx` files is the one-line way to trade the
- * loading state back for a real 404 if that is ever preferred.
+ * The three `loading.tsx` files were deleted for exactly that reason (these routes are
+ * prerendered, so a loading state essentially never displayed), and misses have returned a
+ * real 404 since. The `noindex, nofollow` below is kept anyway: it costs nothing, Next
+ * doubles it on not-found renders of its own accord, and it guards the status regressing
+ * silently if anyone ever reintroduces a Suspense boundary above these pages.
  */
 export const notFoundMetadata: Metadata = {
   robots: { follow: false, index: false },
