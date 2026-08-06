@@ -1,18 +1,26 @@
 import React from 'react'
 
-import { cn, Eyebrow, Section } from '@/components'
+import { cn, Eyebrow, Reveal, Section } from '@/components'
 import type { LogoCloudBlock } from '@/payload-types'
 
 import { populated } from '../sourcing'
 import type { BlockProps } from '../types'
 
 /**
- * `logoCloud` — a quiet row of client marks. No variant, no client JavaScript.
+ * `logoCloud` — a quiet row of client marks. No variant, no bespoke client JavaScript
+ * (the shared `<Reveal>` is the only client boundary it rides).
  *
  * Uses a plain `<img>`, not `next/image`, on purpose: the seeded placeholders are SVGs
  * (ticket 15) and Next's optimiser rejects SVG unless `dangerouslyAllowSVG` is set, so
  * `next/image` would 400 on exactly the content this site ships with. Sizes come from
  * the media document, so the row still reserves its space and does not shift on load.
+ *
+ * Entrance (ticket 04): the row staggers in at 40ms — a tighter step than the house
+ * 60ms because the marks are small and numerous; 60ms across six logos reads as a
+ * queue, 40ms reads as one gesture. The eyebrow leads in its own unit reveal and the
+ * row waits one house step behind it. No marquee, ever — these are credentials, not
+ * ambience. Hover stays the pre-existing mute→full (opacity 60→100 on the token
+ * default transition): the row is quiet until you ask about a mark.
  */
 export function LogoCloud({ block, context }: BlockProps<LogoCloudBlock>) {
   const logos = (block.logos ?? []).flatMap((row, index) => {
@@ -29,10 +37,17 @@ export function LogoCloud({ block, context }: BlockProps<LogoCloudBlock>) {
 
   return (
     <Section rule={context.index > 0} spacing="tight">
-      {block.eyebrow ? <Eyebrow>{block.eyebrow}</Eyebrow> : null}
+      {block.eyebrow ? (
+        <Reveal>
+          <Eyebrow>{block.eyebrow}</Eyebrow>
+        </Reveal>
+      ) : null}
 
-      <ul
+      <Reveal
+        as="ul"
         className={cn('flex flex-wrap items-center gap-x-10 gap-y-8', block.eyebrow && 'mt-8')}
+        delay={block.eyebrow ? 60 : 0}
+        stagger={40}
       >
         {logos.map(({ index, media, name }) => (
           <li key={`${index}-${name}`}>
@@ -47,7 +62,7 @@ export function LogoCloud({ block, context }: BlockProps<LogoCloudBlock>) {
             />
           </li>
         ))}
-      </ul>
+      </Reveal>
     </Section>
   )
 }

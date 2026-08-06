@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { Body, cn, Eyebrow, Heading, Lede, Section } from '@/components'
+import { Body, cn, Eyebrow, Heading, Lede, Reveal, Section } from '@/components'
 import type { HeroBlock } from '@/payload-types'
 
 import { BlockLinks } from '../link'
@@ -11,11 +11,19 @@ import { DisplayText } from '../text'
  *
  * `facts` is not drawn here at all; the field is hidden in the admin when the editor
  * picks this treatment, and ignoring it in the component is what makes that honest.
+ *
+ * Entrance: the ticket-02 `<Reveal>` in stagger mode — eyebrow → heading → lede →
+ * CTAs → availability cascade in at the house 60ms step. Above the fold the observer
+ * fires on load, which is the intended read: the page states its claim line by line.
+ * A load-triggered CSS keyframe was considered and rejected — it would need literal
+ * delays outside the token vocabulary and its own reduced-motion handling, and it
+ * would replay on live-preview refreshes where <Reveal>'s state survives them. The
+ * accent word gets NO treatment of its own: it rises with its line, once.
  */
 export function HeroCentred({ block, rule }: { block: HeroBlock; rule: boolean }) {
   return (
     <Section rule={rule}>
-      <div className="text-center">
+      <Reveal className="text-center" stagger={60}>
         {block.eyebrow ? <Eyebrow>{block.eyebrow}</Eyebrow> : null}
 
         <Heading
@@ -35,7 +43,7 @@ export function HeroCentred({ block, rule }: { block: HeroBlock; rule: boolean }
             {block.availability}
           </Body>
         ) : null}
-      </div>
+      </Reveal>
     </Section>
   )
 }
