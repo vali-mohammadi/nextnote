@@ -1,7 +1,7 @@
 # Deploy, migrate and seed production
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 02
 Parent: [Map: nextnote production deploy](../map.md)
 

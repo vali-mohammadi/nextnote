@@ -23,6 +23,35 @@
  *
  * It must never drop the database, so the flag is cleared defensively in case the
  * environment inherited it from a seed run.
+ *
+ * ============================================================================
+ * DIALECT: this is a SQLite gate that DEGRADES rather than lying.
+ * ============================================================================
+ *
+ * Two of the five sections cannot be answered off SQLite-and-local-disk:
+ *
+ *   - **Section 1's raw SQL.** It reaches into the version tables directly
+ *     because the Local API cannot express "a row whose parent no longer
+ *     exists". The queries are SQLite-shaped (`WHERE latest = 1`, where Postgres
+ *     types that column `boolean`) and they run through the libsql `client`,
+ *     which only the SQLite adapter has — Postgres has a `pool`.
+ *   - **Section 3's checksums.** They read bytes off local disk. With the Vercel
+ *     Blob plugin live, `disableLocalStorage` is true and there are no bytes on
+ *     this machine to read.
+ *
+ * They are therefore **skipped, out loud, with the reason printed**, and the
+ * summary at the bottom refuses to say "all checks passed" when anything was
+ * skipped. The alternative — teaching this script both dialects and an HTTP
+ * fetcher — was rejected: what section 1 actually gates is the *local* wipe
+ * strategy (a `deleteMany`-only seed stranding version rows), and on a remote
+ * database there is no wipe to get wrong. `src/seed/index.ts` refuses to seed a
+ * non-empty remote database at all, so "ghosts from the previous run" is not a
+ * state that can exist there.
+ *
+ * Everything else — draft access control, the content shape, and the public
+ * byline — is pure Local API and runs identically on either dialect. So this
+ * script is still worth pointing at a freshly seeded production database; just
+ * read the summary line, which tells you exactly how much it proved.
  */
 
 delete process.env.PAYLOAD_DROP_DATABASE
@@ -36,18 +65,31 @@ import { getPayload } from 'payload'
 import { adminUser, seedPassword } from './copy/team'
 
 const failures: string[] = []
+const skipped: string[] = []
+
+let passes = 0
 
 const check = (label: string, actual: unknown, expected: unknown): void => {
   const a = JSON.stringify(actual)
   const e = JSON.stringify(expected)
   const ok = a === e
 
-  if (!ok) {
+  if (ok) {
+    passes += 1
+  } else {
     failures.push(`${label}: expected ${e}, got ${a}`)
   }
 
-   
+
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label} = ${a}${ok ? '' : ` (expected ${e})`}`)
+}
+
+/** A check that cannot be answered here. Never silent — see the header. */
+const skip = (label: string, reason: string): void => {
+  skipped.push(label)
+
+
+  console.log(`SKIP  ${label} — ${reason}`)
 }
 
 const note = (line: string): void => {
@@ -62,7 +104,32 @@ const heading = (line: string): void => {
 
 const payload = await getPayload({ config })
 
-/** Raw SQL, for the version-table facts the Local API cannot express. */
+/**
+ * Can section 1 run? It needs the libsql `client`, which only the SQLite adapter has —
+ * the Postgres adapter carries a `pg.Pool` and an `execute()` instead, so the cast in
+ * `sql()` below would land on `undefined` and the script would die mid-run.
+ *
+ * Checked structurally rather than by sniffing `DATABASE_URL`, because this is the one
+ * place in the repo that reaches past Payload's public surface: the cast is only sound
+ * if the handle is genuinely there, so it is worth proving rather than assuming. (The
+ * declared type of `payload.db.client` is libsql's `Config` — the `{ url }` options
+ * object — not its `Client`, which is why a cast is needed at all.)
+ */
+const dbClient: unknown = payload.db.client
+const rawSqlAvailable =
+  typeof dbClient === 'object' &&
+  dbClient !== null &&
+  'execute' in dbClient &&
+  typeof dbClient.execute === 'function'
+
+/**
+ * Are the uploaded bytes on this machine? False once the Vercel Blob plugin is live —
+ * it rewrites the collection with `disableLocalStorage: true` and nothing is written to
+ * `<cwd>/media`, so section 3's checksums have nothing to read.
+ */
+const mediaOnLocalDisk = payload.collections.media?.config.upload?.disableLocalStorage !== true
+
+/** Raw SQL, for the version-table facts the Local API cannot express. SQLite only. */
 const sql = async (query: string): Promise<Record<string, unknown>[]> => {
   const db = payload.db as unknown as {
     client: { execute: (q: string) => Promise<{ rows: Record<string, unknown>[] }> }
@@ -94,15 +161,26 @@ for (const collection of ['pages', 'posts', 'caseStudies'] as const) {
 
   check(`${collection}: live rows`, live.totalDocs, seeded[collection])
   check(`${collection}: find({ draft: true })`, drafts.totalDocs, seeded[collection])
-  check(`${collection}: ${table} rows with latest = 1`, await scalar(
-    `SELECT COUNT(*) FROM ${table} WHERE latest = 1`,
-  ), seeded[collection])
-  check(`${collection}: ${table} orphans (parent_id IS NULL)`, await scalar(
-    `SELECT COUNT(*) FROM ${table} WHERE parent_id IS NULL`,
-  ), 0)
-  check(`${collection}: ${table} rows pointing at a missing parent`, await scalar(
-    `SELECT COUNT(*) FROM ${table} v LEFT JOIN ${collection === 'caseStudies' ? 'case_studies' : collection} p ON p.id = v.parent_id WHERE p.id IS NULL`,
-  ), 0)
+
+  if (rawSqlAvailable) {
+    check(`${collection}: ${table} rows with latest = 1`, await scalar(
+      `SELECT COUNT(*) FROM ${table} WHERE latest = 1`,
+    ), seeded[collection])
+    check(`${collection}: ${table} orphans (parent_id IS NULL)`, await scalar(
+      `SELECT COUNT(*) FROM ${table} WHERE parent_id IS NULL`,
+    ), 0)
+    check(`${collection}: ${table} rows pointing at a missing parent`, await scalar(
+      `SELECT COUNT(*) FROM ${table} v LEFT JOIN ${collection === 'caseStudies' ? 'case_studies' : collection} p ON p.id = v.parent_id WHERE p.id IS NULL`,
+    ), 0)
+  } else {
+    for (const label of [
+      `${collection}: ${table} rows with latest = 1`,
+      `${collection}: ${table} orphans (parent_id IS NULL)`,
+      `${collection}: ${table} rows pointing at a missing parent`,
+    ]) {
+      skip(label, 'needs the libsql client; these queries are SQLite-shaped (see the header)')
+    }
+  }
 }
 
 // -------------------------------------------------------- 2. draft visibility ---
@@ -185,29 +263,43 @@ const mediaDocs = await payload.find({ collection: 'media', pagination: false, s
 
 check('media rows', mediaDocs.totalDocs, 18)
 
-let missing = 0
+if (mediaOnLocalDisk) {
+  let missing = 0
 
-for (const doc of mediaDocs.docs) {
-  const filename = doc.filename ?? ''
-  const file = path.join(uploadDir, filename)
+  for (const doc of mediaDocs.docs) {
+    const filename = doc.filename ?? ''
+    const file = path.join(uploadDir, filename)
 
-  try {
-    const bytes = await fs.readFile(file)
-    note(
-      `${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 16)}  ${filename}  ${doc.width}×${doc.height}  ${doc.url}`,
-    )
-  } catch {
-    missing += 1
-    note(`MISSING  ${filename}`)
+    try {
+      const bytes = await fs.readFile(file)
+      note(
+        `${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 16)}  ${filename}  ${doc.width}×${doc.height}  ${doc.url}`,
+      )
+    } catch {
+      missing += 1
+      note(`MISSING  ${filename}`)
+    }
+  }
+
+  check('media rows whose file is missing from disk', missing, 0)
+  check(
+    'files in the upload directory',
+    (await fs.readdir(uploadDir)).filter((name) => name.endsWith('.svg')).length,
+    18,
+  )
+} else {
+  for (const doc of mediaDocs.docs) {
+    note(`${doc.filename}  ${doc.width}×${doc.height}  ${doc.url}`)
+  }
+
+  for (const label of [
+    'media rows whose file is missing from disk',
+    'files in the upload directory',
+  ]) {
+    skip(label, 'uploads are in Vercel Blob (disableLocalStorage) — no bytes on this machine')
   }
 }
 
-check('media rows whose file is missing from disk', missing, 0)
-check(
-  'files in the upload directory',
-  (await fs.readdir(uploadDir)).filter((name) => name.endsWith('.svg')).length,
-  18,
-)
 check(
   'media filenames carrying an auto-suffix (-1.svg etc.)',
   mediaDocs.docs.filter((doc) => /-\d+\.svg$/.test(doc.filename ?? '')).length,
@@ -472,12 +564,24 @@ check(
 heading('result')
 
 if (failures.length > 0) {
-   
+
   console.error(`${failures.length} check(s) failed:\n${failures.map((f) => `  - ${f}`).join('\n')}`)
   await payload.destroy()
   process.exit(1)
 }
 
- 
-console.log('all checks passed')
+if (skipped.length > 0) {
+  // Deliberately NOT "all checks passed". Something was not asked, so saying so would be
+  // a lie of exactly the kind this script exists to catch.
+
+  console.log(
+    `${passes} checks passed, ${skipped.length} skipped as inapplicable to this database:\n` +
+      `${skipped.map((label) => `  - ${label}`).join('\n')}\n` +
+      'The idempotency and on-disk guarantees were NOT verified — see this file’s header.',
+  )
+} else {
+
+  console.log(`all ${passes} checks passed`)
+}
+
 await payload.destroy()

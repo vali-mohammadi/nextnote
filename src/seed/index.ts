@@ -19,6 +19,10 @@
  *    module body — which runs before `getPayload()` and after the (harmless,
  *    connection-free) config import — is early enough.
  *
+ *    ⚠️ **It is set ONLY for a local `file:` database — see the guard below.**
+ *    That is a change from when this file was written, and it means idempotency
+ *    is a SQLite-only guarantee. The Postgres story is in the guard's docblock.
+ *
  * 2. **The upload directory is cleared too.** `staticDir` resolves
  *    **cwd-relative**, not config-relative, whatever the docs imply. Files on
  *    disk survive a table drop, and Payload auto-suffixes duplicate filenames
@@ -72,8 +76,91 @@
  * concerns belong here.
  */
 
-// ⚠️ Must be assigned before `getPayload()` opens the connection. See (1) above.
-process.env.PAYLOAD_DROP_DATABASE = 'true'
+/**
+ * ============================================================================
+ * THE DROP GUARD — read this before changing anything above or below it.
+ * ============================================================================
+ *
+ * `PAYLOAD_DROP_DATABASE=true` used to be set here unconditionally. On SQLite
+ * that is a table wipe. On Postgres it is **not**. Both implementations were
+ * read out of the installed adapter, not the docs
+ * (`@payloadcms/drizzle/dist/{sqlite,postgres}/dropDatabase.js`):
+ *
+ *   sqlite   → SELECT name FROM sqlite_master … → DROP TABLE IF EXISTS <each>
+ *   postgres → drop schema if exists public cascade; create schema public;
+ *
+ * The Postgres branch destroys the whole schema — every table, sequence, index,
+ * enum, function, Payload's and anyone else's — in one statement, in no
+ * transaction, with no prompt. `payload_migrations` goes with it, which is what
+ * makes the loss *invisible*: the next deploy's `payload migrate` finds no
+ * history, replays every migration against the empty schema and goes green.
+ *
+ * So the drop is now gated on the database being a local `file:` one, and
+ * seeding a non-`file:` database at all requires a deliberate opt-in.
+ *
+ * The check is on `DATABASE_URL`'s scheme rather than on the adapter, on
+ * purpose: it is the same expression `payload.config.ts` uses to pick the
+ * adapter, so the two cannot disagree, and it is answerable here — at module
+ * scope, before the config import, before any connection exists.
+ */
+const isLocalFileDatabase = (process.env.DATABASE_URL ?? '').startsWith('file:')
+
+if (!isLocalFileDatabase && process.env.SEED_ALLOW_REMOTE !== 'true') {
+  throw new Error(
+    [
+      'Refusing to seed: DATABASE_URL is not a local `file:` database, so this is a real server.',
+      '',
+      'This seed wipes before it writes. The switch it uses, PAYLOAD_DROP_DATABASE=true, is a',
+      'per-table DROP on SQLite but on Postgres it is:',
+      '',
+      '    DROP SCHEMA public CASCADE; CREATE SCHEMA public;',
+      '',
+      'That is the entire schema — all content, all users, all media rows, and the',
+      'payload_migrations history too. Losing the history is what hides the damage: the next',
+      'deploy re-runs every migration against the empty schema and the build goes green over it.',
+      'Vercel Blob objects are not covered by any database restore, so the media rows die and',
+      'the objects survive as orphans.',
+      '',
+      'If you really mean to seed this database, re-run with SEED_ALLOW_REMOTE=true.',
+      'That opts you in to SEEDING, not to the drop — on a non-`file:` database the drop stays',
+      'off permanently, because nothing would rebuild the tables behind it (Drizzle push is',
+      'suppressed outside dev). Seed a remote database only when it is freshly migrated and',
+      'empty; to start one over, run `pnpm payload migrate:fresh --force-accept-warning` first.',
+    ].join('\n'),
+  )
+}
+
+if (isLocalFileDatabase) {
+  // ⚠️ Must be assigned before `getPayload()` opens the connection. See (1) above.
+  process.env.PAYLOAD_DROP_DATABASE = 'true'
+} else {
+  /**
+   * The remote path. Two things are true here that are not true locally.
+   *
+   * **No drop.** Deliberate, and not only for safety: the drop only works
+   * locally *because* Drizzle push rebuilds the tables immediately behind it.
+   * Outside dev there is no push, so a drop would leave the very next statement
+   * querying a table that no longer exists. Remote seeding therefore requires an
+   * already-migrated schema and is checked for emptiness below instead.
+   *
+   * **Push is suppressed explicitly.** `payload run` does not set `NODE_ENV`
+   * (`payload/dist/bin/index.js`), so without this line a seed against Postgres
+   * runs in dev mode and `pushDevSchema` writes a `batch: -1` row into
+   * `payload_migrations`. That row is permanent, and it poisons every future
+   * deploy: `payload migrate` sees it, opens an interactive "data loss will
+   * occur, proceed?" prompt, and in a non-TTY build that prompt resolves to
+   * `process.exit(0)` — **exit zero**, so `&& next build` continues and the
+   * deployment goes green having applied no migrations at all.
+   *
+   * `PAYLOAD_MIGRATING` is the same escape hatch `payload migrate` itself sets,
+   * and it is read in exactly one place: the push guard in the adapter's
+   * `connect()` (`NODE_ENV !== 'production' && PAYLOAD_MIGRATING !== 'true' &&
+   * push !== false`). Setting it here means the poisoning is unreachable from
+   * this script whatever NODE_ENV happens to be — it does not depend on the
+   * operator remembering to prefix the command.
+   */
+  process.env.PAYLOAD_MIGRATING = 'true'
+}
 
 import config from '@payload-config'
 import fs from 'node:fs/promises'
@@ -106,12 +193,27 @@ const log = (message: string): void => {
 }
 
 /**
- * Wipe the upload directory. `staticDir` is read off the sanitised collection config
- * rather than hard-coded, so if `Media.ts` ever sets one this keeps working — and it is
- * resolved against `process.cwd()`, which is where Payload actually puts the files.
+ * Wipe the upload directory, or report that there is no such thing.
+ *
+ * `staticDir` is read off the sanitised collection config rather than hard-coded, so if
+ * `Media.ts` ever sets one this keeps working — and it is resolved against
+ * `process.cwd()`, which is where Payload actually puts the files.
+ *
+ * Returns `null` when the Vercel Blob plugin is live. The plugin rewrites the collection
+ * with `disableLocalStorage: true`, so no byte ever reaches this machine and `<cwd>/media`
+ * is simply not where the files are. Clearing it anyway would succeed, do nothing, and
+ * read in the log like the store had been reset — which is the failure mode worth
+ * avoiding. Blob's own `put()` passes `allowOverwrite: true`, so the 18 deterministically
+ * named objects are overwritten in place and need no clearing.
  */
-async function clearUploads(payload: Payload): Promise<string> {
-  const staticDir = payload.collections.media?.config.upload?.staticDir ?? 'media'
+async function clearUploads(payload: Payload): Promise<null | string> {
+  const upload = payload.collections.media?.config.upload
+
+  if (upload?.disableLocalStorage === true) {
+    return null
+  }
+
+  const staticDir = upload?.staticDir ?? 'media'
   const directory = path.isAbsolute(staticDir) ? staticDir : path.resolve(process.cwd(), staticDir)
 
   await fs.rm(directory, { force: true, recursive: true })
@@ -140,8 +242,44 @@ async function upload(
 async function seed(): Promise<void> {
   const payload = await getPayload({ config })
 
+  /**
+   * The remote path's substitute for idempotency.
+   *
+   * Locally the drop makes "run it twice" safe. Remotely there is no drop, so a second
+   * run would not overwrite — it would append, leaving two of every page, post and case
+   * study, and no error. Refusing on a non-empty database is what keeps the promise in
+   * this file's header honest on both dialects: SQLite gets it by wiping, Postgres by
+   * insisting the schema is already clean.
+   */
+  if (!isLocalFileDatabase) {
+    const existing = await payload.count({ collection: 'pages' })
+
+    if (existing.totalDocs > 0) {
+      await payload.destroy()
+
+      throw new Error(
+        [
+          `Refusing to seed: this database already holds ${existing.totalDocs} page(s).`,
+          '',
+          'A remote seed drops nothing first, so it cannot overwrite — it would append, and',
+          'you would end up with two of everything. Reset the schema first, then seed once:',
+          '',
+          '    pnpm payload migrate:fresh --force-accept-warning',
+          '    NODE_ENV=production SEED_ALLOW_REMOTE=true pnpm seed',
+          '',
+          '`migrate:fresh` drops and replays every migration as batch 1, which leaves a correct',
+          'payload_migrations history behind — unlike PAYLOAD_DROP_DATABASE, which erases it.',
+        ].join('\n'),
+      )
+    }
+  }
+
   const uploadDir = await clearUploads(payload)
-  log(`cleared upload directory ${uploadDir}`)
+  log(
+    uploadDir === null
+      ? 'uploads go to Vercel Blob (disableLocalStorage) — no local directory to clear'
+      : `cleared upload directory ${uploadDir}`,
+  )
 
   // ---------------------------------------------------------------- media ---
   // Eighteen placeholders: five case-study heroes, five client logos, three post
@@ -400,8 +538,13 @@ async function seed(): Promise<void> {
     log(`${collection}: ${live.totalDocs} rows, ${drafts.totalDocs} via draft:true`)
   }
 
-  const files = (await fs.readdir(uploadDir)).sort()
-  log(`upload directory holds ${files.length} files`)
+  if (uploadDir === null) {
+    const stored = await payload.count({ collection: 'media' })
+    log(`media: ${stored.totalDocs} objects in Vercel Blob (nothing on local disk)`)
+  } else {
+    const files = (await fs.readdir(uploadDir)).sort()
+    log(`upload directory holds ${files.length} files`)
+  }
 
   await payload.destroy()
   log('done')
