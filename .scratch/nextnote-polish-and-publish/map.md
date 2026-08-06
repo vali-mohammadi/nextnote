@@ -6,7 +6,7 @@ Predecessor: [Map: nextnote agency site](../nextnote-agency-site/map.md) — des
 
 ## Destination
 
-The delivered nextnote site raised to a genuinely high design bar — purposeful motion and micro-interactions, refined responsiveness — with the repo cleaned to public-grade hygiene and **pushed to GitHub as a private repo named `nextnote` under `kave-me`, MIT-licensed**, fronted by a visual, diagram-first README. Done when: all five original gates still green after every change, a design review finds no unresolved high-severity issue, `prefers-reduced-motion` is honoured everywhere, and the repo is live on GitHub with the visual README rendering correctly.
+The delivered nextnote site raised to a genuinely high design bar — purposeful motion and micro-interactions, refined responsiveness — with the repo cleaned to public-grade hygiene and **pushed to GitHub as a private repo named `nextnote` under `vali-mohammadi`, MIT-licensed** (the user confirmed `vali-mohammadi` is current; `kave-me` is their pre-rename username and must not be used anywhere), fronted by a visual, diagram-first README. Done when: all five original gates still green after every change, a design review finds no unresolved high-severity issue, `prefers-reduced-motion` is honoured everywhere, and the repo is live on GitHub with the visual README rendering correctly.
 
 ## Notes
 
