@@ -73,7 +73,11 @@ function Slide({ testimonial }: { testimonial: Testimonial }) {
 
       {caseStudy?.slug ? (
         <Link className="mt-5" href={`/work/${caseStudy.slug}`} variant="quiet">
-          Read the {caseStudy.clientName} case study &rarr;
+          {/* Explicit {' '} after the expression: SWC's JSX transform eats a plain
+              space there (measured in the flight payload: "Meridian","case study" —
+              rendered "Meridiancase study"). Same workaround as CaseStudyShowcase. */}
+          Read the {caseStudy.clientName}
+          {' '}case study &rarr;
         </Link>
       ) : null}
     </figure>

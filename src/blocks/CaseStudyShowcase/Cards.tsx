@@ -1,7 +1,7 @@
 import NextLink from 'next/link'
 import React from 'react'
 
-import { Body, Eyebrow, Heading, Link, Section } from '@/components'
+import { Body, Eyebrow, Heading, Link, Reveal, Section } from '@/components'
 import type { CaseStudy, CaseStudyShowcaseBlock } from '@/payload-types'
 
 import { SectionHeading } from '../SectionHeading'
@@ -13,6 +13,14 @@ import { populated } from '../sourcing'
  *
  * Plain `<img>`, not `next/image`: the seeded placeholders are SVGs (ticket 15) and
  * Next's optimiser rejects SVG unless `dangerouslyAllowSVG` is set.
+ *
+ * THE IMAGE HOVER: the hero zooms to `calc(2 - var(--press-scale))` — the press token
+ * mirrored across 1, i.e. 1.03 — inside an `overflow-hidden` frame, so the card's
+ * footprint never moves; only the image leans in. Deriving the scale from the token
+ * (never a literal, per the ticket-02 contract) means `prefers-reduced-motion` zeroes
+ * it structurally: the token becomes 1, the calc becomes 1, and nothing moves. Title
+ * color and zoom both have `group-focus-visible:` twins. Cards cascade in through
+ * `<Reveal>` stagger.
  */
 export function CaseStudyCards({
   block,
@@ -31,7 +39,7 @@ export function CaseStudyCards({
         subheading={block.subheading}
       />
 
-      <ul className="mt-12 grid gap-x-10 gap-y-14 sm:grid-cols-2">
+      <Reveal as="ul" className="mt-12 grid gap-x-10 gap-y-14 sm:grid-cols-2" stagger={60}>
         {caseStudies.map((caseStudy) => {
           // ON DELETE SET NULL, so the image can be gone while the case study lives.
           const image = populated(caseStudy.heroImage)
@@ -41,15 +49,17 @@ export function CaseStudyCards({
             <li key={caseStudy.id}>
               <NextLink className="group block" href={`/work/${caseStudy.slug}`}>
                 {image?.url ? (
-                  /* eslint-disable-next-line @next/next/no-img-element -- see the
-                     docblock: next/image cannot serve this site's SVG placeholders. */
-                  <img
-                    alt={image.alt || caseStudy.clientName}
-                    className="aspect-[4/3] w-full bg-ink-850 object-cover"
-                    height={image.height ?? undefined}
-                    src={image.url}
-                    width={image.width ?? undefined}
-                  />
+                  <div className="overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- see the
+                       docblock: next/image cannot serve this site's SVG placeholders. */}
+                    <img
+                      alt={image.alt || caseStudy.clientName}
+                      className="aspect-[4/3] w-full bg-ink-850 object-cover transition-[scale] duration-base ease-out group-hover:scale-[calc(2_-_var(--press-scale))] group-focus-visible:scale-[calc(2_-_var(--press-scale))]"
+                      height={image.height ?? undefined}
+                      src={image.url}
+                      width={image.width ?? undefined}
+                    />
+                  </div>
                 ) : null}
 
                 {caseStudy.industry ? (
@@ -60,7 +70,7 @@ export function CaseStudyCards({
 
                 <Heading
                   as="h3"
-                  className="mt-4 transition-colors group-hover:text-signal"
+                  className="mt-4 transition-colors group-hover:text-signal group-focus-visible:text-signal"
                   size="h2"
                 >
                   {caseStudy.clientName}
@@ -82,7 +92,7 @@ export function CaseStudyCards({
             </li>
           )
         })}
-      </ul>
+      </Reveal>
 
       <Link className="mt-14" href="/work" variant="quiet">
         All work &rarr;
