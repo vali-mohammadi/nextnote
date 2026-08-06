@@ -1,0 +1,55 @@
+# Map: nextnote polish & publish
+
+Label: `wayfinder:map`
+Effort slug: `nextnote-polish-and-publish`
+Predecessor: [Map: nextnote agency site](../nextnote-agency-site/map.md) — destination reached; this is a fresh effort with a redrawn destination, not a resumption.
+
+## Destination
+
+The delivered nextnote site raised to a genuinely high design bar — purposeful motion and micro-interactions, refined responsiveness — with the repo cleaned to public-grade hygiene and **pushed to GitHub as a private repo named `nextnote` under `kave-me`, MIT-licensed**, fronted by a visual, diagram-first README. Done when: all five original gates still green after every change, a design review finds no unresolved high-severity issue, `prefers-reduced-motion` is honoured everywhere, and the repo is live on GitHub with the visual README rendering correctly.
+
+## Notes
+
+**This effort overrides wayfinder's "plan, don't do" default** — same as its predecessor. Tickets execute. The user explicitly commissioned ~10 parallel agents; they run in **waves** because this repo's concurrency hazards were *measured* last effort, not guessed.
+
+**Concurrency law (violations corrupted real runs last effort):**
+- One working tree. Strict file ownership per agent; no two concurrent agents share a file.
+- **No agent commits.** The orchestrating session verifies and commits between waves.
+- No schema changes anywhere in this effort → no schema-push races. But only ONE agent may `pnpm seed` per wave, and it must leave the DB seeded.
+- Ports are assigned per ticket (3110–3190). Stop every server on exit.
+- `map.md` is owned by the orchestrating session only.
+
+**Standing constraints carried from the predecessor (all measured):**
+- No `any`, no `as`, no `!`. `tsc --noEmit`, `pnpm lint`, `pnpm build` must stay clean.
+- Static build is sacred: 6 frontend `○` + `/_not-found`, 3 `●`, only the two preview handlers `ƒ`. `await headers()` never at top level; no `export const dynamic`/`revalidate`.
+- `globals.css` is imported from `(frontend)/layout.tsx` ONLY — the admin-panel isolation mechanism. No top-level `src/app/layout.tsx`.
+- Local API calls: `overrideAccess: false` always.
+- Keep client boundaries minimal (currently: carousel + live-preview listener + banner). Every new client component needs a reason.
+- Plain `<img>` for media — `next/image` 400s on the seeded SVGs.
+- `cn` is a plain join, not tailwind-merge: pass variant props, don't override via `className`.
+- Zero horizontal overflow at 375px, verified by bounding-box walk, not by eye.
+
+**Motion policy (decided, see Decisions):** CSS-first, **zero new dependencies**. Transitions/keyframes + one small IntersectionObserver reveal component + native `<details>` animation. `prefers-reduced-motion` support is mandatory on every effect — reduced means *reduced to fades or nothing*, not just shorter. Durations/easings live as `@theme` tokens (ticket 02 defines them); wave-2 agents consume tokens, never hardcode curves.
+
+**Skills to consult:** `emil-design-eng` and `apple-design` for the design/motion bar; `find-animation-opportunities` before adding motion; `review-animations` lens for ticket 07; `frontend-design` for layout polish; `vercel:nextjs` for framework facts.
+
+**Design bar, concretely:** motion must clarify hierarchy or acknowledge input — never decorate. Entrances subtle (≤ 24px translate, opacity), stagger over identical delays, hover states that change meaning not just brightness, visible `:focus-visible` treatment on every interactive element, and nothing that fires on scroll-jack or loops forever.
+
+## Decisions so far
+
+- **GitHub: private repo, `nextnote` on `kave-me`, MIT license** — decided by the user at charting. `gh` is authed (SSH). MIT in a private repo simply means it's ready if flipped public later.
+- **Motion: CSS-first with no new dependencies** — decided at charting by the orchestrator. framer-motion would force client boundaries across a deliberately server-rendered block system and needs user sign-off as a dependency; CSS + one IO reveal component achieves the brief. Revisit only if the design review (ticket 07) finds CSS insufficient for a specific, named interaction.
+- **"Merge to main" is a no-op** — recorded so nobody invents a branch dance: all 17 predecessor commits already live on `main` with a clean tree; this effort's work lands as further commits on `main`.
+
+## Not yet specified
+
+- **What "world-class" concretely fails on.** Unknowable until ticket 07's adversarial review runs against the motion-complete site at five widths. Its findings become ticket 08's worklist; anything structural graduates into new tickets.
+- **View Transitions API for route changes.** Next 16 gates it behind an experimental flag; whether it's worth build-stability risk is ticket 02's call to make and record — default is no.
+- **A minimal CI workflow** (lint + tsc + seed + build on push). Squarely "repo hygiene" for a GitHub repo, but the build needs a seeded DB in CI. Ticket 10 assesses feasibility and either ships a small `ci.yml` or records why not.
+
+## Out of scope
+
+- **Deploying anywhere.** Vercel remains documented-only, as in the predecessor.
+- **OG-image generation.** A static default OG/meta set (ticket 06) is in; generated per-page images are not.
+- **New runtime dependencies for motion** (framer-motion, GSAP, auto-animate) — unless the user overrides the CSS-first decision.
+- **Rewriting seeded content or the brand.** Halyard's voice, palette and copy are settled; this effort polishes presentation, not substance.
