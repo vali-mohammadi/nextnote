@@ -48,7 +48,6 @@ next-env.d.ts
 *.db-wal
 
 # Playwright
-node_modules/
 /test-results/
 /playwright-report/
 /blob-report/

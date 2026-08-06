@@ -7,12 +7,12 @@ import { test, expect } from '@playwright/test'
  * (`/Payload Blank Template/` and "Welcome to your new project.") and so would have failed
  * against this project. It now asserts the seeded Halyard homepage instead.
  *
- * Requires a running server and a seeded database: `pnpm seed` then `pnpm dev`
- * (or `pnpm build && pnpm start`).
+ * Requires a seeded database: `pnpm seed`, then `pnpm test:e2e` (playwright.config.ts
+ * starts its own server and provides the baseURL).
  */
 test.describe('Frontend', () => {
   test('the homepage renders its seeded blocks', async ({ page }) => {
-    await page.goto('http://localhost:3000')
+    await page.goto('/')
 
     // Comes from the `home` page's SEO tab, not from a hardcoded layout.
     await expect(page).toHaveTitle(/Halyard/)
@@ -28,7 +28,7 @@ test.describe('Frontend', () => {
   })
 
   test('a missing page returns a real 404', async ({ page }) => {
-    const response = await page.goto('http://localhost:3000/work/does-not-exist')
+    const response = await page.goto('/work/does-not-exist')
     expect(response?.status()).toBe(404)
   })
 })
