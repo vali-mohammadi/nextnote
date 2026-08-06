@@ -1,7 +1,7 @@
 # Block motion pass B — testimonialSlider, faq, servicesGrid, caseStudyShowcase
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 02
 Parent: [Map: nextnote polish & publish](../map.md)
 Port: 3140 · May reseed: NO (DB read-only)

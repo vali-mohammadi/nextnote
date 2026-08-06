@@ -1,7 +1,7 @@
 # Block motion pass A — hero, statsBand, logoCloud, ctaBand
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 02
 Parent: [Map: nextnote polish & publish](../map.md)
 Port: 3130 · May reseed: NO (DB read-only)

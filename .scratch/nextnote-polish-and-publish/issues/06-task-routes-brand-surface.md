@@ -1,7 +1,7 @@
 # Route polish and the brand surface — favicon, meta, contact form, not-found
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 02
 Parent: [Map: nextnote polish & publish](../map.md)
 Port: 3150 · May reseed: NO (DB read-only)

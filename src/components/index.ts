@@ -3,10 +3,13 @@
  *
  *   import { Section, Heading, Eyebrow, Lede, Link } from '@/components'
  *
- * Every primitive here is a server component. Nothing in this directory carries
- * a `"use client"` directive, and the mobile nav is a native <details> so it
- * stays that way — if a block needs interactivity, wrap a primitive in your own
- * client component rather than making a primitive client-side.
+ * Every primitive here is a server component, with ONE deliberate exception:
+ * <Reveal>, the scroll-reveal wrapper, is a client component because
+ * IntersectionObserver cannot be anything else — and it takes its children as
+ * already-rendered server nodes so nothing else crosses the boundary. The
+ * mobile nav is a native <details>, and it stays that way — if a block needs
+ * interactivity, wrap a primitive in your own client component rather than
+ * making a primitive client-side.
  *
  * Design tokens are NOT re-exported here: they live in
  * `src/app/(frontend)/globals.css` as Tailwind theme variables and are consumed
@@ -30,6 +33,9 @@ export type { HeaderNavItem, HeaderProps } from './Header'
 
 export { Icon, ICON_NAMES } from './Icon'
 export type { IconName, IconProps } from './Icon'
+
+export { Reveal } from './Reveal'
+export type { RevealElement, RevealProps } from './Reveal'
 
 export { Section } from './Section'
 export type { SectionProps, SectionSpacing } from './Section'

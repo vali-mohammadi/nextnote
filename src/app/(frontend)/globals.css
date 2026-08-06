@@ -129,6 +129,52 @@
   --breakpoint-xs: 23.4375rem;
 }
 
+/* `static` so every motion token is ALWAYS emitted: Tailwind prunes theme
+ * variables nothing consumes yet, and this block is an API for future blocks —
+ * a token must not pop into existence only once its first consumer lands. */
+@theme static {
+  /* ---- motion ------------------------------------------------------------
+     THE motion vocabulary. Blocks and pages consume these as utilities
+     (`duration-fast`, `ease-out`, `ease-spring`) or via `var()` — never a
+     hardcoded millisecond or cubic-bezier outside this block.
+
+     Durations: fast = hovers/presses/small fades; base = menus, disclosure,
+     on-screen movement; slow = scroll reveals ONLY (450ms would drag on
+     anything a user triggers directly — Emil's ceiling for UI is 300ms).   */
+  --transition-duration-fast: 150ms;
+  --transition-duration-base: 250ms;
+  --transition-duration-slow: 450ms;
+
+  /* Easings. The two standard names are OVERRIDDEN on purpose: Tailwind's
+     built-ins are too weak to read as intentional, so `ease-out`/`ease-in-out`
+     anywhere in the codebase already mean the house curves.
+       ease-out    — entrances, reveals, anything appearing (starts fast)
+       ease-in-out — element already on screen moving/morphing
+       ease-spring — interactive feedback with a hint of overshoot (the nav
+                     chevron); NOT for entrances, overshoot on arrival reads
+                     as error. There is deliberately no `ease-in` token: an
+                     ease-in start reads as lag. Plain `ease` (the default
+                     below) is for color/opacity hovers.                    */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* What `transition-*` utilities do when no duration/easing is stated:
+     150ms `ease` — the color-hover case, which is most of them.            */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: ease;
+
+  /* ---- movement magnitudes: THE reduced-motion mechanism ------------------
+     Every translate/scale an effect performs is expressed through these two
+     tokens (directly, or via calc()). The `prefers-reduced-motion` block at
+     the end of this file zeroes them, which collapses every effect on the
+     site to a plain opacity fade — structurally, with nothing to remember
+     per component. NEVER write a literal translate distance or press scale;
+     derive it from these (e.g. `calc(var(--reveal-distance) * -0.5)`).     */
+  --reveal-distance: 1rem; /* entrance translate; the map caps this at 24px */
+  --press-scale: 0.97; /* pill buttons on :active */
+}
+
 /* ===========================================================================
  * @tailwindcss/typography, TUNED — not its defaults.
  *
@@ -173,10 +219,21 @@
     letter-spacing: -0.02em;
   }
 
-  /* Links wear the same underline treatment as the rest of the site. */
+  /* Links wear the same underline treatment as the rest of the site. The
+   * resting underline is the signal at 45% so the affordance is present but
+   * quiet; hover commits it to full strength. The text itself never drops
+   * below the measured 5.58:1 — only the decoration moves. */
   & a {
     text-decoration-thickness: 1px;
     text-underline-offset: 2px;
+    text-decoration-color: color-mix(in oklab, var(--color-signal) 45%, transparent);
+    transition: text-decoration-color var(--transition-duration-fast) ease;
+  }
+
+  @media (hover: hover) {
+    & a:hover {
+      text-decoration-color: var(--color-signal);
+    }
   }
 }
 
@@ -191,6 +248,10 @@
   html {
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* The header is sticky (see <Header>), so anchor jumps — the skip link's
+     * `#main`, any future heading anchors — must land below it, not under it.
+     * 5.5rem clears the measured 76px header with a small margin. */
+    scroll-padding-top: 5.5rem;
   }
 
   body {
@@ -217,5 +278,155 @@
 
   summary::-webkit-details-marker {
     display: none;
+  }
+}
+
+/* ===========================================================================
+ * MOTION — the plumbing for <Reveal> and the <details> mobile nav.
+ *
+ * Everything here animates ONLY `opacity` and `translate` (compositor-friendly,
+ * no layout, no paint), takes its numbers ONLY from the @theme motion tokens,
+ * and degrades to a plain fade under `prefers-reduced-motion` via the token
+ * override in the media block at the end of this file.
+ *
+ * These rules live in @layer components so that the (unlayered) reduced-motion
+ * block always outranks them, whatever the selectors do.
+ * =========================================================================== */
+@layer components {
+  /* -------------------------------------------------- scroll reveal ----- */
+  /* Consumed by src/components/Reveal.tsx, which flips data-reveal from
+   * "pending" to "shown" the first time the element enters the viewport.
+   *
+   * `screen and (scripting: enabled)` is the no-JS/print safety: the hidden
+   * state exists only where JavaScript is on and pixels are on a screen, so
+   * crawlers, reader modes, print and script-disabled visitors always get the
+   * content. (A browser whose JS *fails* after enabling it is the one gap —
+   * the standard trade of SSR scroll reveals.) */
+  @media screen and (scripting: enabled) {
+    /* Unit mode: the wrapper itself fades/rises as one piece. */
+    [data-reveal]:not([data-reveal-stagger]) {
+      transition:
+        opacity var(--transition-duration-slow) var(--ease-out),
+        translate var(--transition-duration-slow) var(--ease-out);
+      transition-delay: var(--reveal-delay, 0ms);
+    }
+
+    [data-reveal='pending']:not([data-reveal-stagger]) {
+      opacity: 0;
+      translate: 0 var(--reveal-distance);
+    }
+
+    /* Stagger mode: the wrapper stays put (it is usually the grid/list
+     * element) and its DIRECT children rise in sequence. */
+    [data-reveal-stagger] > * {
+      transition:
+        opacity var(--transition-duration-slow) var(--ease-out),
+        translate var(--transition-duration-slow) var(--ease-out);
+      transition-delay: calc(
+        var(--reveal-delay, 0ms) + var(--reveal-stagger, 60ms) * var(--reveal-index, 11)
+      );
+    }
+
+    [data-reveal='pending'][data-reveal-stagger] > * {
+      opacity: 0;
+      translate: 0 var(--reveal-distance);
+    }
+
+    /* The stagger ramp. CSS cannot count siblings (sibling-index() is not
+     * shippable yet), so the index is enumerated: children 1–11 each get
+     * their own step and everything from the 12th on shares the fallback
+     * step 11 above. Twelve steps is already a 660ms ramp at the default
+     * 60ms — a group that big should be split into several <Reveal>s. */
+    [data-reveal-stagger] > :nth-child(1) {
+      --reveal-index: 0;
+    }
+    [data-reveal-stagger] > :nth-child(2) {
+      --reveal-index: 1;
+    }
+    [data-reveal-stagger] > :nth-child(3) {
+      --reveal-index: 2;
+    }
+    [data-reveal-stagger] > :nth-child(4) {
+      --reveal-index: 3;
+    }
+    [data-reveal-stagger] > :nth-child(5) {
+      --reveal-index: 4;
+    }
+    [data-reveal-stagger] > :nth-child(6) {
+      --reveal-index: 5;
+    }
+    [data-reveal-stagger] > :nth-child(7) {
+      --reveal-index: 6;
+    }
+    [data-reveal-stagger] > :nth-child(8) {
+      --reveal-index: 7;
+    }
+    [data-reveal-stagger] > :nth-child(9) {
+      --reveal-index: 8;
+    }
+    [data-reveal-stagger] > :nth-child(10) {
+      --reveal-index: 9;
+    }
+    [data-reveal-stagger] > :nth-child(11) {
+      --reveal-index: 10;
+    }
+  }
+
+  /* ---------------------------------------------- mobile nav (<details>) - */
+  /* The header's disclosure nav. The panel fades/slides down 8px on open
+   * (250ms, house ease-out) and fades back on close — FASTER (150ms), because
+   * dismissal is the system responding, not arriving.
+   *
+   * The close animation rides on `::details-content` + a discrete
+   * `content-visibility` transition (Chrome 131+, Safari 26, Firefox 138).
+   * Everywhere else the panel still animates open (the [open] > nav
+   * transition) and snaps closed — exactly the pre-animation behavior, no
+   * breakage. No JS in either case; the header stays a server component. */
+  [data-mobile-nav]::details-content {
+    transition: content-visibility var(--transition-duration-fast) allow-discrete;
+  }
+
+  [data-mobile-nav] > nav {
+    opacity: 0;
+    translate: 0 calc(var(--reveal-distance) * -0.5);
+    /* Destination styles drive the transition, so this pair times the CLOSE… */
+    transition:
+      opacity var(--transition-duration-fast) var(--ease-out),
+      translate var(--transition-duration-fast) var(--ease-out);
+  }
+
+  [data-mobile-nav][open] > nav {
+    opacity: 1;
+    translate: 0 0;
+    /* …and this pair times the OPEN. */
+    transition:
+      opacity var(--transition-duration-base) var(--ease-out),
+      translate var(--transition-duration-base) var(--ease-out);
+  }
+}
+
+/* ===========================================================================
+ * REDUCED MOTION — the single enforcement point. Keep it LAST in this file,
+ * and keep it UNLAYERED so it beats every @layer above regardless of selector.
+ *
+ * Policy (from the map): reduced means reduced to a plain fade or to nothing —
+ * never merely faster. Zeroing the two movement tokens collapses every
+ * translate/scale on the site to identity, so what remains of each effect is
+ * its opacity half, at its normal gentle duration. Stagger/delay ramps are
+ * also flattened so nothing is withheld from the reader.
+ *
+ * Anything token-driven gets this FOR FREE. The only motion that cannot ride
+ * a length token — e.g. the nav chevron's rotation — must carry Tailwind's
+ * `motion-reduce:transition-none` at the point of use (the chevron does).
+ * =========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --reveal-distance: 0rem; /* reveals & nav panel → pure fades */
+    --press-scale: 1; /* button press → color change only */
+  }
+
+  [data-reveal],
+  [data-reveal-stagger] > * {
+    transition-delay: 0ms;
   }
 }

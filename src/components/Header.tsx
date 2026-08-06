@@ -36,7 +36,20 @@ export function Header({ brand, className, cta, nav = [] }: HeaderProps) {
   const hasNav = nav.length > 0
 
   return (
-    <header className={cn('border-b border-ink-800', className)}>
+    /* Sticky, translucent, blurred — the Apple-materials treatment: content
+       scrolls UNDER the chrome and the blur announces depth, constantly,
+       with zero JavaScript and no scrolled-state to compute. The fill is
+       ink-950 at 90%, not less: at 85% the worst case (pure `paper` content
+       behind the bar) drags the `signal` CTA to a measured 3.88:1 — FAIL.
+       At 90% the same worst case measures 4.53:1 (muted 5.91:1) and the
+       real backdrop is darker still. `scroll-padding-top` in globals.css
+       keeps anchor jumps clear of the bar. */
+    <header
+      className={cn(
+        'sticky top-0 z-40 border-b border-ink-800 bg-ink-950/90 backdrop-blur-md',
+        className,
+      )}
+    >
       <Container className="relative flex items-center justify-between gap-4 py-6">
         {/* The wordmark is its own treatment, not a Button variant — going
             through <Link> would mean fighting `text-small`/`text-muted` with
@@ -64,14 +77,18 @@ export function Header({ brand, className, cta, nav = [] }: HeaderProps) {
 
           {/* Mobile disclosure. A native <details> keeps the header a server
               component — no "use client", no hydration, works without JS. It
-              re-collapses on navigation because the header re-renders. */}
+              re-collapses on navigation because the header re-renders.
+              `data-mobile-nav` hooks the open/close animation in globals.css
+              (fade + 8px drop in, faster fade out); the chevron's half-turn
+              gets the spring curve — the one overshoot on the site — and
+              flips instantly under `prefers-reduced-motion`. */}
           {hasNav ? (
-            <details className="group sm:hidden">
+            <details className="group sm:hidden" data-mobile-nav>
               <summary className="flex items-center gap-1.5 text-small text-muted transition-colors hover:text-paper">
                 Menu
                 <ChevronDown
                   aria-hidden
-                  className="transition-transform group-open:rotate-180"
+                  className="transition-transform duration-base ease-spring group-open:rotate-180 motion-reduce:transition-none"
                   height={14}
                   strokeWidth={1.5}
                   width={14}

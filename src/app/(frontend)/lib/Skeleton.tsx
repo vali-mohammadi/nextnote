@@ -28,7 +28,10 @@ export function DocumentSkeleton() {
           Loading.
         </p>
 
-        <div aria-busy className="animate-pulse">
+        {/* `motion-reduce:animate-none`: an infinite pulse is exactly the kind
+            of looping motion the reduced-motion policy forbids — static bars
+            say "loading" just as well. */}
+        <div aria-busy className="animate-pulse motion-reduce:animate-none">
           <Bar className="h-3 w-28" />
           <Bar className="mt-8 h-12 w-full max-w-2xl" />
           <Bar className="mt-4 h-12 w-2/3 max-w-xl" />
@@ -39,7 +42,7 @@ export function DocumentSkeleton() {
 
       <Section rule>
         <Measure>
-          <div className="animate-pulse space-y-4">
+          <div className="animate-pulse space-y-4 motion-reduce:animate-none">
             {[0, 1, 2, 3, 4, 5, 6, 7].map((line) => (
               <Bar className={line % 4 === 3 ? 'h-4 w-3/5' : 'h-4 w-full'} key={line} />
             ))}
