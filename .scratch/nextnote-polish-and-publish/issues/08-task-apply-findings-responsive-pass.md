@@ -1,7 +1,7 @@
 # Apply the review findings + the responsiveness fine pass
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 07
 Parent: [Map: nextnote polish & publish](../map.md)
 Port: 3170 · May reseed: NO (DB read-only)
