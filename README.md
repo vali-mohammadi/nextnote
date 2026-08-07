@@ -36,7 +36,9 @@ pnpm dev               # → http://localhost:3000/admin
 | `PREVIEW_SECRET` | any long random string | Only needed for draft preview. Unset → preview is *disabled*, not open: the admin's Preview button disappears and `/next/preview` answers 403 |
 | `NEXT_PUBLIC_SERVER_URL` | *optional* — production origin | Absolutises `og:image`/canonical URLs. Unset it falls back to the placeholder production domain, never localhost |
 
-Against an empty database `/admin` redirects to `/admin/create-first-user`. The seeded admin login is `dev@payloadcms.com` / `halyard-dev` (override with `SEED_ADMIN_EMAIL` and `SEED_PASSWORD`).
+Against an empty database `/admin` redirects to `/admin/create-first-user`. The seed creates a local development admin, `dev@payloadcms.com` / `halyard-dev`.
+
+> **Those defaults are for a local SQLite file and nothing else.** They are published here, so treat them as public. Any seed against a reachable database **must** pass `SEED_ADMIN_EMAIL` and `SEED_PASSWORD` — omitting them puts a documented username and password on a live admin panel. This exact mistake was made once during deployment: a reseed dropped the overrides and briefly left production open behind credentials printed in this file.
 
 ## Architecture
 

@@ -132,6 +132,41 @@ if (!isLocalFileDatabase && process.env.SEED_ALLOW_REMOTE !== 'true') {
   )
 }
 
+/**
+ * A remote seed must bring its own admin credentials.
+ *
+ * `copy/team.ts` falls back to `dev@payloadcms.com` / `halyard-dev` when the env vars are
+ * absent. That is correct for a local SQLite file and catastrophic anywhere else: the pair
+ * is printed in this repository's README, so a remote seed without overrides publishes a
+ * working login for a public admin panel.
+ *
+ * This is not hypothetical. It happened during the first production deploy — a reseed
+ * dropped the overrides, and the live admin accepted the documented credentials until it
+ * was caught in QA. A silent default is the wrong shape for a password, so on a remote
+ * database the fallback is refused rather than used.
+ */
+if (!isLocalFileDatabase) {
+  const missing = (['SEED_ADMIN_EMAIL', 'SEED_PASSWORD'] as const).filter(
+    (key) => (process.env[key] ?? '').length === 0,
+  )
+
+  if (missing.length > 0) {
+    throw new Error(
+      [
+        `Refusing to seed a remote database without ${missing.join(' and ')}.`,
+        '',
+        'Without them the admin account falls back to dev@payloadcms.com / halyard-dev —',
+        'credentials published in this repository\'s README. On a reachable database that is',
+        'a public login to the admin panel, not a default.',
+        '',
+        'Re-run with both set, and choose a password you would be willing to defend:',
+        '',
+        "    SEED_ADMIN_EMAIL='you@example.com' SEED_PASSWORD='…' SEED_ALLOW_REMOTE=true pnpm seed",
+      ].join('\n'),
+    )
+  }
+}
+
 if (isLocalFileDatabase) {
   // ⚠️ Must be assigned before `getPayload()` opens the connection. See (1) above.
   process.env.PAYLOAD_DROP_DATABASE = 'true'
