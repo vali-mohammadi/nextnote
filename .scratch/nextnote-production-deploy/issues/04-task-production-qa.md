@@ -1,7 +1,7 @@
 # Production QA — is it actually usable?
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 03
 Parent: [Map: nextnote production deploy](../map.md)
 
