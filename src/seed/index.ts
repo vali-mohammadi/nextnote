@@ -45,8 +45,10 @@
  *   store, so `revalidatePath` throws `Invariant: static generation store
  *   missing`, which fails the run rather than warning. Upstream's own seed
  *   forgets the flag on exactly one second-phase relationship update; there is
- *   no such phase here (see the page ordering below), and the flag is passed
- *   through a single `CONTEXT` constant so a future one cannot forget it.
+ *   no such phase here (see the page ordering below), and the flag comes from a
+ *   single `writeContext()` factory so a future one cannot forget it. It is a
+ *   FACTORY, not a constant, and that distinction cost production every image
+ *   but one — read its docblock before touching it.
  *
  * * **`slug` is passed explicitly everywhere.** It is `required: true` and
  *   filled by a field-level `beforeValidate` hook at runtime, which the
@@ -167,6 +169,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { getPayload, type Payload } from 'payload'
 
+import { blobStoreConfigured, probeBlobObjects } from './blob'
 import { caseStudyCopy } from './copy/caseStudies'
 import { footerGlobal, headerGlobal } from './copy/globals'
 import { aboutPage, contactPage, homePage, servicesPage, type PageRefs } from './copy/pages'
@@ -177,8 +180,51 @@ import { testimonialCopy } from './copy/testimonials'
 import { paragraphs } from './lexical'
 import { placeholderFile, type PlaceholderKind } from './placeholders'
 
-/** Passed to every write. Not optional — see the header. */
-const CONTEXT = { disableRevalidate: true } as const
+/**
+ * A **fresh** context object for one write. Not optional — see the header.
+ *
+ * ============================================================================
+ * WHY THIS IS A FUNCTION AND NOT A CONSTANT. Do not turn it back.
+ * ============================================================================
+ *
+ * It used to be `const CONTEXT = { disableRevalidate: true }`, passed to all
+ * thirty-odd writes. That shipped eighteen `media` rows to production against
+ * **one** object in Vercel Blob — every image but the first 404ing on the live
+ * site, with no error anywhere in the seed's output.
+ *
+ * `createLocalReq` assigns whatever you pass as `context` **by reference**
+ * (`getRequestContext` in `payload/dist/utilities/createLocalReq.js` returns the
+ * caller's object untouched when the incoming `req` carries no context of its
+ * own — it does not copy). One shared literal therefore became one shared
+ * mutable `req.context` for the entire run, and the cloud-storage plugin keeps
+ * bookkeeping there. Its `afterChange` hook:
+ *
+ *     if (req.context?.skipCloudStorage) { return doc }   // the early exit
+ *     …
+ *     req.context.skipCloudStorage = true
+ *     try   { await req.payload.update({ …, req }) }      // nested, same req
+ *     finally { delete req.context.skipCloudStorage }
+ *
+ * The nested `update` re-enters `createLocalReq` with a now-non-empty
+ * `req.context`, which takes the spread branch and **reassigns `req.context` to
+ * a copy**. So the `finally` deletes the flag from the copy, and the original —
+ * ours — keeps `skipCloudStorage: true` forever. Media create #2 hands it
+ * straight back, the hook takes the early exit, and creates 2..18 never upload
+ * a byte. The row is written either way, which is what made it silent.
+ *
+ * The same aliasing also lets `_payloadCloudStorage` (the plugin's
+ * set-once cache of `req.file`) survive into every later write in the run.
+ *
+ * **None of this is reachable locally**, which is why 56/56 stayed green: with
+ * no `BLOB_READ_WRITE_TOKEN` the Blob plugin self-disables, `cloudStoragePlugin`
+ * never installs those hooks, and nothing writes to the context at all.
+ *
+ * Returning a new object per call is the whole fix. Making it a function rather
+ * than a constant is what makes the mistake unrepeatable: `context:
+ * writeContext` without the parentheses does not typecheck, because a function
+ * is not assignable to `RequestContext`.
+ */
+const writeContext = (): { disableRevalidate: true } => ({ disableRevalidate: true })
 
 const slugify = (value: string): string =>
   value
@@ -201,10 +247,20 @@ const log = (message: string): void => {
  *
  * Returns `null` when the Vercel Blob plugin is live. The plugin rewrites the collection
  * with `disableLocalStorage: true`, so no byte ever reaches this machine and `<cwd>/media`
- * is simply not where the files are. Clearing it anyway would succeed, do nothing, and
- * read in the log like the store had been reset — which is the failure mode worth
- * avoiding. Blob's own `put()` passes `allowOverwrite: true`, so the 18 deterministically
- * named objects are overwritten in place and need no clearing.
+ * is simply not where the files are. Clearing it anyway would read in the log like the
+ * store had been reset, which is the failure mode worth avoiding. Blob's own `put()`
+ * passes `allowOverwrite: true`, so the 18 deterministically named objects are
+ * overwritten in place and need no clearing.
+ *
+ * ⚠️ It would NOT, however, "do nothing" — an earlier version of this docblock said so
+ * and it was wrong, expensively. `getSafeFileName` (`payload/dist/uploads/`) checks
+ * `fileExists(<staticPath>/<name>)` **whether or not `disableLocalStorage` is set**, so a
+ * `media/` directory left behind by a previous LOCAL seed silently renames every REMOTE
+ * upload — `ostgard-hero.svg` → `ostgard-hero-1.svg`, all eighteen of them. Production
+ * filenames would then depend on what happened to be on the operator's laptop. That is
+ * fixed where it belongs, in `upload()` below, which no longer consults either the
+ * filesystem or the database for a name; this function is left alone deliberately, so a
+ * remote seed never deletes a developer's local uploads.
  */
 async function clearUploads(payload: Payload): Promise<null | string> {
   const upload = payload.collections.media?.config.upload
@@ -222,18 +278,57 @@ async function clearUploads(payload: Payload): Promise<null | string> {
   return directory
 }
 
-/** Upload one deterministic SVG placeholder and hand back its id. */
+/**
+ * Every filename this run has already claimed. See `upload()`.
+ *
+ * Module scope rather than a local, because `upload()` is called from four separate
+ * loops and the guarantee is per-process, not per-loop.
+ */
+const claimedFilenames = new Set<string>()
+
+/**
+ * Upload one deterministic SVG placeholder and hand back its id.
+ *
+ * **`overwriteExistingFiles: true` is the whole point of this helper.** Without it,
+ * Payload runs `getSafeFileName`, which appends `-1`, `-2`, … when a name collides
+ * with either an existing row OR a file at `<staticPath>/<name>` — and it checks the
+ * filesystem even under `disableLocalStorage`. A production seed run on a laptop that
+ * still had `media/` from a local seed therefore wrote all eighteen objects as
+ * `<name>-1.svg`. Observed, not theorised.
+ *
+ * That check has nothing to offer here. Filenames are a pure function of the content
+ * slug (`placeholders.ts`), the run either starts from a dropped database or refuses,
+ * and Blob's `put()` already passes `allowOverwrite: true`. Turning it off is what
+ * makes "byte-identical files at identical URLs" true of the *remote* store as well as
+ * the local one, and independent of ambient state on whoever's machine is running it.
+ *
+ * What the collision check WAS incidentally providing is the guarantee that two rows
+ * never share a filename. That is now asserted directly, which is better: a clash is a
+ * bug in the seeds, and it should say so rather than quietly produce `-1`.
+ */
 async function upload(
   payload: Payload,
   seed: string,
   kind: PlaceholderKind,
   alt: string,
 ): Promise<number> {
+  const file = placeholderFile(seed, kind)
+
+  if (claimedFilenames.has(file.name)) {
+    throw new Error(
+      `Two media uploads both want the filename "${file.name}". Seeds must be unique — ` +
+        'with overwriteExistingFiles the second would silently replace the first.',
+    )
+  }
+
+  claimedFilenames.add(file.name)
+
   const doc = await payload.create({
     collection: 'media',
-    context: CONTEXT,
+    context: writeContext(),
     data: { alt },
-    file: placeholderFile(seed, kind),
+    file,
+    overwriteExistingFiles: true,
   })
 
   return doc.id
@@ -336,7 +431,7 @@ async function seed(): Promise<void> {
   for (const service of serviceCopy) {
     const doc = await payload.create({
       collection: 'services',
-      context: CONTEXT,
+      context: writeContext(),
       data: {
         blurb: service.blurb,
         body: paragraphs(service.body),
@@ -361,7 +456,7 @@ async function seed(): Promise<void> {
   for (const user of [adminUser, ...authorUsers]) {
     const doc = await payload.create({
       collection: 'users',
-      context: CONTEXT,
+      context: writeContext(),
       data: { email: user.email, name: user.name, password: seedPassword },
     })
 
@@ -377,7 +472,7 @@ async function seed(): Promise<void> {
   for (const member of teamCopy) {
     const doc = await payload.create({
       collection: 'team',
-      context: CONTEXT,
+      context: writeContext(),
       data: {
         bio: member.bio,
         headshot: headshot.get(member.name) ?? null,
@@ -399,7 +494,7 @@ async function seed(): Promise<void> {
   for (const study of caseStudyCopy) {
     const doc = await payload.create({
       collection: 'caseStudies',
-      context: CONTEXT,
+      context: writeContext(),
       data: {
         _status: study.status,
         body: paragraphs(study.body),
@@ -443,7 +538,7 @@ async function seed(): Promise<void> {
 
     await payload.create({
       collection: 'posts',
-      context: CONTEXT,
+      context: writeContext(),
       data: {
         _status: 'published',
         author,
@@ -463,7 +558,7 @@ async function seed(): Promise<void> {
   for (const testimonial of testimonialCopy) {
     await payload.create({
       collection: 'testimonials',
-      context: CONTEXT,
+      context: writeContext(),
       data: {
         authorName: testimonial.authorName,
         authorRole: testimonial.authorRole,
@@ -481,7 +576,7 @@ async function seed(): Promise<void> {
   // ahead of the rest removes the need for a second-phase relationship back-fill.
   const contact = await payload.create({
     collection: 'pages',
-    context: CONTEXT,
+    context: writeContext(),
     data: { _status: 'published', ...contactPage() },
   })
 
@@ -505,7 +600,7 @@ async function seed(): Promise<void> {
     const input = build(refs)
     const doc = await payload.create({
       collection: 'pages',
-      context: CONTEXT,
+      context: writeContext(),
       data: { _status: 'published', ...input },
     })
 
@@ -517,13 +612,13 @@ async function seed(): Promise<void> {
   // -------------------------------------------------------------- globals ---
   await payload.updateGlobal({
     slug: 'header',
-    context: CONTEXT,
+    context: writeContext(),
     data: headerGlobal({ pageIds: pageId }),
   })
 
   await payload.updateGlobal({
     slug: 'footer',
-    context: CONTEXT,
+    context: writeContext(),
     data: footerGlobal({ pageIds: pageId }),
   })
 
@@ -538,9 +633,66 @@ async function seed(): Promise<void> {
     log(`${collection}: ${live.totalDocs} rows, ${drafts.totalDocs} via draft:true`)
   }
 
+  /**
+   * The media self-check, and it asks the STORE.
+   *
+   * This block used to read `payload.count({ collection: 'media' })` and print the
+   * answer as "N objects in Vercel Blob". It is a row count. It said 18 while the
+   * store held 1, and that is how seventeen 404s reached production looking green.
+   * A check that reads one system and names another is worse than none, because it
+   * gets believed. So the remote branch now fetches every object's bytes, and it
+   * THROWS rather than logging a number nobody reads — a seed that wrote rows
+   * without files has failed, and it must exit non-zero.
+   */
   if (uploadDir === null) {
-    const stored = await payload.count({ collection: 'media' })
-    log(`media: ${stored.totalDocs} objects in Vercel Blob (nothing on local disk)`)
+    const rows = await payload.find({
+      collection: 'media',
+      depth: 0,
+      pagination: false,
+      sort: 'filename',
+    })
+
+    if (!blobStoreConfigured()) {
+      // Unreachable in practice: `disableLocalStorage` is only true because the
+      // plugin enabled itself, which requires a well-formed token. Stated rather
+      // than assumed, because the alternative is silence.
+      throw new Error(
+        'media is on remote storage but BLOB_READ_WRITE_TOKEN could not be parsed, so the store cannot be verified.',
+      )
+    }
+
+    const probes = await probeBlobObjects(rows.docs)
+    const bad = probes.filter((probe) => !probe.ok)
+
+    for (const probe of bad) {
+      log(`  MISSING/CORRUPT  ${probe.filename} — ${probe.reason}`)
+    }
+
+    log(
+      `media: ${rows.totalDocs} rows, ${probes.length - bad.length} matching objects listed in the Blob store`,
+    )
+
+    if (bad.length > 0) {
+      await payload.destroy()
+
+      throw new Error(
+        [
+          `${bad.length} of ${probes.length} media rows have no matching object in Vercel Blob.`,
+          '',
+          'The rows exist and the site will render <img> tags for them, so this fails silently',
+          'in every way except this check. Do not deploy over it.',
+          '',
+          'This has happened once before, and the cause was subtle: a `context` object shared',
+          'between writes, which let the storage plugin skip every upload after the first —',
+          'see the docblock on `writeContext()` in this file before assuming a transient fault.',
+          '',
+          'To start over, purge the store and reset the schema:',
+          '',
+          '    vercel blob list --limit 500   # then `vercel blob del <url>` for each',
+          '    pnpm payload migrate:fresh --force-accept-warning',
+        ].join('\n'),
+      )
+    }
   } else {
     const files = (await fs.readdir(uploadDir)).sort()
     log(`upload directory holds ${files.length} files`)

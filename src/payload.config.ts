@@ -175,11 +175,33 @@ export default buildConfig({
     vercelBlobStorage({
       collections: { media: true },
       token: process.env.BLOB_READ_WRITE_TOKEN,
-      // Not optional on Vercel: a function's request body is capped at 4.5 MB, so
-      // without client uploads any larger file 413s before Payload sees it. The
-      // browser PUTs straight to Blob and Payload only receives metadata. The
-      // token-minting route it registers gates on `!!req.user`, which matches this
-      // collection's `create: authenticated` — narrow it here if that ever changes.
+      /**
+       * Not optional on Vercel for the RUNNING APP: a function's request body is
+       * capped at 4.5 MB, so without client uploads any larger file 413s before
+       * Payload sees it. The browser PUTs straight to Blob and Payload only
+       * receives metadata. The token-minting route it registers gates on
+       * `!!req.user`, which matches this collection's `create: authenticated`.
+       *
+       * ⚠️ **Unconditional, and it must stay that way.** This line briefly read
+       * `process.env.SEED_ALLOW_REMOTE === undefined`, on the theory that the
+       * flag also broke server-side `payload.create({ file })` — the seed was
+       * writing eighteen `media` rows and landing one object in the store.
+       *
+       * That theory was wrong, and the disproof is a controlled 2×2 run against
+       * the real store: with the flag OFF the seed still produced one object,
+       * and with the flag ON and the seed's shared `context` object replaced by
+       * a fresh one per call, every upload landed. The flag has no bearing on
+       * the server-side path; the seed was aliasing one mutable `context`
+       * object across every write and the cloud-storage plugin's
+       * `skipCloudStorage` bookkeeping was leaking between them. The fix is in
+       * `src/seed/index.ts` (`writeContext()`), where the bug actually was.
+       *
+       * Keying an app-wide plugin option off a seed-only environment variable
+       * was also fragile in itself: `@payload-config` is an ESM import, so it is
+       * evaluated before a single statement in the importing module's body, and
+       * anything the config reads has to already be in the environment. Nothing
+       * here reads seed state any more, so that ordering trap is gone.
+       */
       clientUploads: true,
     }),
   ],

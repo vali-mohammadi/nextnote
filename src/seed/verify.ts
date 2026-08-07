@@ -11,8 +11,11 @@
  *      here as an extra draft document with no live parent.
  *   2. **Draft access.** The one draft case study is invisible to an anonymous read and
  *      visible to an authenticated one.
- *   3. **Media on disk.** Every `media` row's file exists, with its checksum, so two runs
- *      can be compared byte for byte.
+ *   3. **Every `media` row's bytes are actually there.** On local disk, by checksum, so
+ *      two runs can be compared byte for byte; on Vercel Blob, by fetching every object
+ *      and comparing its length to the row's `filesize`. **Whichever store is live, this
+ *      section reads it.** Before ticket 05 the remote half of this was a `skip`, and the
+ *      hole was exactly big enough for production to ship 18 rows against 1 object.
  *   4. **Content is where the routes will look for it** — slugs, block coverage, the
  *      curated relationship list, and both globals.
  *   5. **Every post has a byline the public can actually read.** Added by ticket 17. The
@@ -28,25 +31,27 @@
  * DIALECT: this is a SQLite gate that DEGRADES rather than lying.
  * ============================================================================
  *
- * Two of the five sections cannot be answered off SQLite-and-local-disk:
+ * **Section 1's raw SQL** cannot be answered off Postgres. It reaches into the
+ * version tables directly because the Local API cannot express "a row whose
+ * parent no longer exists". The queries are SQLite-shaped (`WHERE latest = 1`,
+ * where Postgres types that column `boolean`) and they run through the libsql
+ * `client`, which only the SQLite adapter has — Postgres has a `pool`.
  *
- *   - **Section 1's raw SQL.** It reaches into the version tables directly
- *     because the Local API cannot express "a row whose parent no longer
- *     exists". The queries are SQLite-shaped (`WHERE latest = 1`, where Postgres
- *     types that column `boolean`) and they run through the libsql `client`,
- *     which only the SQLite adapter has — Postgres has a `pool`.
- *   - **Section 3's checksums.** They read bytes off local disk. With the Vercel
- *     Blob plugin live, `disableLocalStorage` is true and there are no bytes on
- *     this machine to read.
- *
- * They are therefore **skipped, out loud, with the reason printed**, and the
+ * It is therefore **skipped, out loud, with the reason printed**, and the
  * summary at the bottom refuses to say "all checks passed" when anything was
- * skipped. The alternative — teaching this script both dialects and an HTTP
- * fetcher — was rejected: what section 1 actually gates is the *local* wipe
- * strategy (a `deleteMany`-only seed stranding version rows), and on a remote
- * database there is no wipe to get wrong. `src/seed/index.ts` refuses to seed a
- * non-empty remote database at all, so "ghosts from the previous run" is not a
- * state that can exist there.
+ * skipped. Teaching this script both dialects was rejected: what section 1
+ * actually gates is the *local* wipe strategy (a `deleteMany`-only seed
+ * stranding version rows), and on a remote database there is no wipe to get
+ * wrong. `src/seed/index.ts` refuses to seed a non-empty remote database at
+ * all, so "ghosts from the previous run" is not a state that can exist there.
+ *
+ * **Section 3 used to be skipped too, and that was a mistake.** Its checksums
+ * read bytes off local disk, and with the Vercel Blob plugin live there are no
+ * bytes on this machine — so it said so and moved on. But "not on this machine"
+ * is not "not verifiable": the objects are public and one `fetch` away. That
+ * skip is why a seed which wrote 18 rows and 1 object passed every gate in this
+ * file. Section 3 now reads whichever store is live, and skips nothing when the
+ * uploads are remote.
  *
  * Everything else — draft access control, the content shape, and the public
  * byline — is pure Local API and runs identically on either dialect. So this
@@ -62,6 +67,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { getPayload } from 'payload'
 
+import { blobStoreConfigured, probeBlobObjects } from './blob'
 import { adminUser, seedPassword } from './copy/team'
 
 const failures: string[] = []
@@ -255,7 +261,7 @@ try {
 check('anonymous findByID on the draft is refused', anonymousByIdThrew, true)
 
 // ------------------------------------------------------------------ 3. media ---
-heading('3. media files on disk, with checksums')
+heading('3. every media row has bytes behind it (local disk, or the Blob store)')
 
 const staticDir = payload.collections.media?.config.upload?.staticDir ?? 'media'
 const uploadDir = path.isAbsolute(staticDir) ? staticDir : path.resolve(process.cwd(), staticDir)
@@ -288,16 +294,49 @@ if (mediaOnLocalDisk) {
     18,
   )
 } else {
-  for (const doc of mediaDocs.docs) {
-    note(`${doc.filename}  ${doc.width}×${doc.height}  ${doc.url}`)
+  /**
+   * Remote storage. This branch used to `skip` both checks and print filenames,
+   * and that is precisely the hole production fell through: the seed wrote 18
+   * `media` rows, one object reached the store, and every gate in this file was
+   * either green or politely silent. "No bytes on this machine" was true and
+   * completely beside the point — the store was one API call away.
+   *
+   * So the on-disk checksum is replaced by the store's own listing, matched row
+   * by row on filename and size. There is nothing to degrade and nothing to
+   * skip; see `blob.ts` for why it lists rather than fetching each object.
+   */
+  if (!blobStoreConfigured()) {
+    skip(
+      'media rows with a matching object in the Blob store',
+      'remote storage is active but BLOB_READ_WRITE_TOKEN could not be parsed',
+    )
+  } else {
+    const probes = await probeBlobObjects(mediaDocs.docs)
+    const byFilename = new Map(probes.map((probe) => [probe.filename, probe]))
+
+    for (const doc of mediaDocs.docs) {
+      const probe = byFilename.get(doc.filename ?? '')
+      note(
+        `${probe?.ok ? `${probe.bytes}B` : `FAIL (${probe?.reason ?? 'not probed'})`}  ${doc.filename}  ${doc.width}×${doc.height}  ${doc.url}`,
+      )
+    }
+
+    check(
+      'media rows with NO matching object in the Blob store',
+      probes.filter((probe) => !probe.ok).length,
+      0,
+    )
+    check(
+      'media objects listed in the Blob store at the row’s byte length',
+      probes.filter((probe) => probe.ok).length,
+      18,
+    )
   }
 
-  for (const label of [
-    'media rows whose file is missing from disk',
+  skip(
     'files in the upload directory',
-  ]) {
-    skip(label, 'uploads are in Vercel Blob (disableLocalStorage) — no bytes on this machine')
-  }
+    'uploads are in Vercel Blob (disableLocalStorage) — nothing is written to this machine',
+  )
 }
 
 check(
