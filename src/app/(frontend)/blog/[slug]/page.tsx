@@ -94,7 +94,7 @@ export default async function PostPage({ params }: RouteParams) {
              the note in `work/[slug]/page.tsx`. */
           <img
             alt={image.alt || post.title}
-            className="mt-14 aspect-[16/9] w-full bg-ink-850 object-cover"
+            className="mt-14 aspect-[16/9] w-full rounded-2xl border border-ink-800 bg-ink-850 object-cover"
             height={image.height ?? undefined}
             src={image.url}
             width={image.width ?? undefined}

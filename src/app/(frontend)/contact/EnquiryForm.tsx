@@ -239,7 +239,7 @@ function SuccessPanel({ name }: { name: string }) {
 
   return (
     <div
-      className={cn('border border-ink-700 bg-ink-850 p-8 sm:p-10', ENTRANCE, !entered && ENTRANCE_FROM)}
+      className={cn('rounded-2xl border border-ink-700 bg-ink-850 p-8 sm:p-10', ENTRANCE, !entered && ENTRANCE_FROM)}
       ref={panelRef}
       role="status"
       tabIndex={-1}
@@ -292,7 +292,7 @@ type FieldProps = {
  * the ink-700 → signal border swap.
  */
 const INPUT =
-  'w-full border border-ink-700 bg-ink-950 px-4 py-3 text-body text-paper transition-colors placeholder:text-faint hover:border-faint focus:border-signal'
+  'w-full rounded-lg border border-ink-700 bg-ink-900 px-4 py-3 text-body text-paper transition-colors placeholder:text-faint hover:border-faint focus:border-signal'
 
 function Field({
   autoComplete,

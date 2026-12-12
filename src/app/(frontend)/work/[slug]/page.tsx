@@ -92,7 +92,7 @@ export default async function CaseStudyPage({ params }: RouteParams) {
              layout reserves the space and does not shift on load. */
           <img
             alt={image.alt || caseStudy.clientName}
-            className="mt-14 aspect-[16/9] w-full bg-ink-850 object-cover"
+            className="mt-14 aspect-[16/9] w-full rounded-2xl border border-ink-800 bg-ink-850 object-cover"
             height={image.height ?? undefined}
             src={image.url}
             width={image.width ?? undefined}
@@ -105,11 +105,11 @@ export default async function CaseStudyPage({ params }: RouteParams) {
         <Section rule spacing="tight">
           <Eyebrow>What changed</Eyebrow>
 
-          <dl className="mt-8 grid gap-px border-t border-ink-800 bg-ink-800 md:grid-cols-3">
+          <dl className="mt-8 grid gap-x-8 md:grid-cols-3">
             {results.map((result, index) => (
               /* Keyed on the label, never on `result.id`: an array row under versions
                  carries a different id shape than a live row. */
-              <div className="bg-ink-950 py-8 md:pr-8" key={`${index}-${result.label}`}>
+              <div className="border-t border-ink-700 py-8" key={`${index}-${result.label}`}>
                 {/* The ordinal lives INSIDE the <dd> (ticket 08, M7): a `<div>` child of a
                     <dl> may contain only dt/dd content, so a bare span here made the list
                     ill-formed — screen readers could mis-pair term and definition, and
@@ -147,12 +147,12 @@ export default async function CaseStudyPage({ params }: RouteParams) {
         <Section rule spacing="tight">
           <Eyebrow>What it drew on</Eyebrow>
 
-          <ul className="mt-8 grid gap-px border border-ink-800 bg-ink-800 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {services.map((service) => {
               const glyph = iconName(service.icon)
 
               return (
-                <li className="bg-ink-850" key={service.id}>
+                <li className="rounded-xl border border-ink-800 bg-ink-900" key={service.id}>
                   <NextLink
                     className="group flex h-full flex-col gap-3 p-6 transition-colors hover:bg-ink-900"
                     href={`/services/${service.slug}`}

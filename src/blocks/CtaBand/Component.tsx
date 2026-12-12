@@ -22,7 +22,7 @@ import type { BlockProps } from '../types'
  */
 export function CtaBand({ block, context }: BlockProps<CtaBandBlock>) {
   return (
-    <Section className="bg-ink-900" rule={context.index > 0}>
+    <Section rule={context.index > 0}>
       <Measure className="text-center">
         <Reveal stagger={60}>
           <Heading as="h2" size="h1">

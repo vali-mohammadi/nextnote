@@ -38,7 +38,7 @@ export function StatsBand({ block, context }: BlockProps<StatsBandBlock>) {
 
         <dl
           className={cn(
-            'grid gap-px border-t border-ink-800 bg-ink-800 sm:grid-cols-2',
+            'grid gap-x-8 sm:grid-cols-2',
             stats.length >= 3 && 'lg:grid-cols-4',
             block.eyebrow && 'mt-8',
           )}
@@ -46,7 +46,7 @@ export function StatsBand({ block, context }: BlockProps<StatsBandBlock>) {
           {stats.map((stat, index) => (
             /* Keyed on the label, not on `stat.id` — array rows under versions carry a
                different id shape than live rows. */
-            <div className="bg-ink-950 py-8 sm:pr-8" key={`${index}-${stat.label}`}>
+            <div className="border-t border-ink-700 py-8" key={`${index}-${stat.label}`}>
               <dd>
                 <Heading as="span" className="block text-signal" size="h1">
                   {stat.value}

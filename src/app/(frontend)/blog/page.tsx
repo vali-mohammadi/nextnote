@@ -108,7 +108,7 @@ export default async function BlogIndexPage() {
                        placeholders are SVGs, which Next's optimiser rejects with a 400. */
                     <img
                       alt={image.alt || post.title}
-                      className="aspect-[4/3] w-full bg-ink-850 object-cover md:col-span-3"
+                      className="aspect-[4/3] w-full rounded-lg bg-ink-850 object-cover md:col-span-3"
                       height={image.height ?? undefined}
                       src={image.url}
                       width={image.width ?? undefined}

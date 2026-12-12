@@ -259,6 +259,14 @@
     backdrop-filter: blur(12px);
   }
 
+  /* Seeded placeholder images (their alt text says "placeholder") were drawn for the
+   * old red palette. They are shown desaturated so they read as neutral tiles until an
+   * editor uploads the real picture. */
+  img[alt*='placeholder' i] {
+    filter: grayscale(1) contrast(0.9) brightness(1.5);
+    opacity: 0.8;
+  }
+
   /* Type set straight on the backdrop carries a soft shadow to stay readable. */
   .on-backdrop {
     filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.35));

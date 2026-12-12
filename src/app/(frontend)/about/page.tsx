@@ -89,7 +89,7 @@ function TeamGrid({ team }: { team: Team[] }) {
                    400 on. Same reason the blocks use a plain <img>. */
                 <img
                   alt={headshot.alt || member.name}
-                  className="aspect-square w-full bg-ink-850 object-cover"
+                  className="aspect-square w-full rounded-xl bg-ink-850 object-cover"
                   height={headshot.height ?? undefined}
                   src={headshot.url}
                   width={headshot.width ?? undefined}

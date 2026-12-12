@@ -42,14 +42,14 @@ export function ServicesCards({
 
       <Reveal
         as="ul"
-        className="mt-12 grid gap-px border border-ink-800 bg-ink-800 sm:grid-cols-2 lg:grid-cols-3"
+        className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
         stagger={60}
       >
         {services.map((service) => {
           const glyph = iconName(service.icon)
 
           return (
-            <li className="bg-ink-850" key={service.id}>
+            <li className="rounded-xl border border-ink-800 bg-ink-900" key={service.id}>
               <NextLink
                 className="group flex h-full flex-col gap-4 p-7 inset-ring inset-ring-transparent transition-[background-color,box-shadow] hover:bg-ink-900 hover:inset-ring-ink-700 focus-visible:bg-ink-900 focus-visible:inset-ring-ink-700"
                 href={`/services/${service.slug}`}

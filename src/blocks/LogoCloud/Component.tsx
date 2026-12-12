@@ -21,7 +21,14 @@ import type { BlockProps } from '../types'
  * row waits one house step behind it. No marquee, ever — these are credentials, not
  * ambience. Hover stays the pre-existing mute→full (opacity 60→100 on the token
  * default transition): the row is quiet until you ask about a mark.
+ *
+ * A seeded placeholder is not a logo, so it is not drawn as one. The seed marks its
+ * uploads by ending their alt text with "placeholder"; for those the client's name is
+ * set as a plain wordmark instead. A real upload renders as the image it is.
  */
+const isPlaceholder = (alt: string | null | undefined): boolean =>
+  (alt ?? '').trim().toLowerCase().endsWith('placeholder')
+
 export function LogoCloud({ block, context }: BlockProps<LogoCloudBlock>) {
   const logos = (block.logos ?? []).flatMap((row, index) => {
     // `media` is required in the schema but the FK is ON DELETE SET NULL, so a deleted
@@ -45,21 +52,27 @@ export function LogoCloud({ block, context }: BlockProps<LogoCloudBlock>) {
 
       <Reveal
         as="ul"
-        className={cn('flex flex-wrap items-center gap-x-10 gap-y-8', block.eyebrow && 'mt-8')}
+        className={cn('flex flex-wrap items-center gap-x-14 gap-y-6', block.eyebrow && 'mt-8')}
         delay={block.eyebrow ? 60 : 0}
         stagger={40}
       >
         {logos.map(({ index, media, name }) => (
           <li key={`${index}-${name}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- see the docblock:
-                next/image cannot serve the SVG placeholders this site seeds. */}
-            <img
-              alt={media.alt || name}
-              className="h-7 w-auto opacity-60 transition-opacity hover:opacity-100"
-              height={media.height ?? undefined}
-              src={media.url ?? undefined}
-              width={media.width ?? undefined}
-            />
+            {isPlaceholder(media.alt) ? (
+              <span className="on-backdrop text-2xl font-medium tracking-tight text-paper/70 transition-colors hover:text-paper">
+                {name}
+              </span>
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element -- see the docblock:
+                 next/image cannot serve SVG uploads. */
+              <img
+                alt={media.alt || name}
+                className="h-7 w-auto opacity-70 transition-opacity hover:opacity-100"
+                height={media.height ?? undefined}
+                src={media.url ?? undefined}
+                width={media.width ?? undefined}
+              />
+            )}
           </li>
         ))}
       </Reveal>
