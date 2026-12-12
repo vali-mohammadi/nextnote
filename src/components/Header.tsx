@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Hexagon } from 'lucide-react'
 import NextLink from 'next/link'
 import React from 'react'
 
@@ -46,15 +46,19 @@ export function Header({ brand, className, cta, nav = [] }: HeaderProps) {
        keeps anchor jumps clear of the bar. */
     <header
       className={cn(
-        'sticky top-0 z-40 border-b border-ink-800 bg-ink-950/90 backdrop-blur-md',
+        'sticky top-0 z-40 border-b border-ink-800 bg-black/20 backdrop-blur-md',
         className,
       )}
     >
-      <Container className="relative flex items-center justify-between gap-4 py-6">
+      <Container className="relative flex items-center justify-between gap-4 py-4">
         {/* The wordmark is its own treatment, not a Button variant — going
             through <Link> would mean fighting `text-small`/`text-muted` with
             conflicting utilities, which `cn` cannot resolve. */}
-        <NextLink className="font-display text-h3 text-paper" href="/">
+        <NextLink
+          className="flex items-center gap-2 text-xl font-medium tracking-tight text-paper lowercase"
+          href="/"
+        >
+          <Hexagon aria-hidden size={24} strokeWidth={1.5} />
           {brand}
         </NextLink>
 
@@ -70,8 +74,12 @@ export function Header({ brand, className, cta, nav = [] }: HeaderProps) {
           ) : null}
 
           {cta ? (
-            <Link href={cta.href} variant="quiet">
-              {cta.label}
+            <Link
+              className="rounded-md border border-white/20 bg-white/15 px-4 py-2 backdrop-blur-md after:hidden hover:bg-white/25"
+              href={cta.href}
+              variant="nav"
+            >
+              <span className="text-paper">{cta.label}</span>
             </Link>
           ) : null}
 
@@ -96,7 +104,7 @@ export function Header({ brand, className, cta, nav = [] }: HeaderProps) {
               </summary>
               <nav
                 aria-label="Primary, collapsed"
-                className="absolute inset-x-0 top-full z-40 flex flex-col items-start gap-3 border-b border-ink-800 bg-ink-900 px-gutter py-5"
+                className="absolute inset-x-0 top-full z-40 flex flex-col items-start gap-3 border-b border-ink-800 bg-black/70 px-gutter py-5 backdrop-blur-md"
               >
                 {nav.map((item) => (
                   <Link href={item.href} key={item.href} variant="nav">

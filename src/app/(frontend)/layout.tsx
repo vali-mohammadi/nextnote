@@ -4,6 +4,7 @@ import React from 'react'
 
 import { resolveLinkHref } from '@/blocks'
 import {
+  Backdrop,
   Footer,
   type FooterColumn,
   type FooterProps,
@@ -161,13 +162,17 @@ export default async function FrontendLayout({ children }: { children: React.Rea
           Skip to content
         </a>
 
+        <Backdrop />
+
         <Header {...headerProps(header)} />
 
-        <main className="flex-1" id="main">
+        <main className="relative z-10 flex-1" id="main">
           {children}
         </main>
 
-        <Footer {...footerProps(footer)} />
+        <div className="relative z-10 bg-black/60 backdrop-blur-md">
+          <Footer {...footerProps(footer)} />
+        </div>
 
         {/* Draft-only, and gated here rather than inside the two components so the public
             build never renders them at all — `context.draft` is `false` during the

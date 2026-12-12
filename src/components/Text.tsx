@@ -18,7 +18,7 @@ export type EyebrowProps = {
 export function Eyebrow({ as = 'p', children, className }: EyebrowProps) {
   const Tag = as
 
-  return <Tag className={cn('text-eyebrow text-faint uppercase', className)}>{children}</Tag>
+  return <Tag className={cn('badge text-eyebrow uppercase', className)}>{children}</Tag>
 }
 
 /* ---------------------------------------------------------------- Heading -- */
@@ -64,7 +64,10 @@ export function Heading({ as = 'h2', children, className, id, size = 'h2' }: Hea
   const Tag = as
 
   return (
-    <Tag className={cn('font-display text-balance', HEADING_SIZE[size], className)} id={id}>
+    <Tag
+      className={cn('on-backdrop font-display font-normal text-balance', HEADING_SIZE[size], className)}
+      id={id}
+    >
       {children}
     </Tag>
   )
@@ -126,5 +129,5 @@ export type AccentProps = {
  * direction. Use it once per page at most; that is the whole point of one accent.
  */
 export function Accent({ children, className }: AccentProps) {
-  return <em className={cn('text-signal not-italic', className)}>{children}</em>
+  return <em className={cn('text-paper/60 not-italic', className)}>{children}</em>
 }

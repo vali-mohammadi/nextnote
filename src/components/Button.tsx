@@ -50,7 +50,10 @@ const VARIANT: Record<ButtonVariant, string> = {
   ),
   /** The outlined pill: border lifts to `faint` and the surface acknowledges
    * the pointer with the elevated ink (16.99:1 under paper text). */
-  ghost: cn('rounded-full border border-ink-700 text-paper hover:border-faint hover:bg-ink-900', PRESS),
+  ghost: cn(
+    'rounded-full border border-ink-700 bg-ink-900 text-paper hover:bg-white/20',
+    PRESS,
+  ),
   /** Not a pill — a recessive nav/footer link that comes forward on hover. */
   nav: cn('text-muted hover:text-paper', TEXT_HOVER),
   /** Not a pill — the inline accented text link (header CTA, "All work →"). */
@@ -61,7 +64,7 @@ const VARIANT: Record<ButtonVariant, string> = {
 const UNPADDED: ReadonlySet<ButtonVariant> = new Set<ButtonVariant>(['nav', 'quiet'])
 
 const SIZE: Record<ButtonSize, string> = {
-  md: 'px-8 py-4',
+  md: 'px-6 py-3',
   sm: 'px-5 py-2.5',
 }
 

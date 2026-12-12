@@ -3,8 +3,9 @@
  *
  *   import { Section, Heading, Eyebrow, Lede, Link } from '@/components'
  *
- * Every primitive here is a server component, with ONE deliberate exception:
- * <Reveal>, the scroll-reveal wrapper, is a client component because
+ * Every primitive here is a server component, with TWO deliberate exceptions:
+ * <Backdrop>, the scroll-driven canvas behind the page, and
+ * <Reveal>, the scroll-reveal wrapper, which is a client component because
  * IntersectionObserver cannot be anything else — and it takes its children as
  * already-rendered server nodes so nothing else crosses the boundary. The
  * mobile nav is a native <details>, and it stays that way — if a block needs
@@ -15,6 +16,8 @@
  * `src/app/(frontend)/globals.css` as Tailwind theme variables and are consumed
  * as utility classes. Never hardcode a hex value in a component.
  */
+
+export { Backdrop } from './Backdrop'
 
 export { Button, buttonClassName, Link } from './Button'
 export type { ButtonProps, ButtonSize, ButtonVariant, LinkProps } from './Button'

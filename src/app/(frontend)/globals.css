@@ -56,43 +56,44 @@
  * the theme variable names — `--font-sans: var(--font-sans)` would be circular
  * and silently dead. */
 @theme inline {
-  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 @theme {
   /* ---- surfaces: dark is the base palette, no `dark:` variants anywhere ---- */
-  --color-ink-950: #0a0a0b; /* page */
-  --color-ink-900: #101014; /* elevated */
-  --color-ink-850: #16161b; /* card */
-  --color-ink-800: #1f1f26; /* hairline */
-  --color-ink-700: #2e2e37; /* hairline, stronger */
+  --color-ink-950: #0a0a0a; /* page, under the backdrop */
+  --color-ink-900: rgb(255 255 255 / 0.1); /* glass, large panels */
+  --color-ink-850: rgb(255 255 255 / 0.15); /* glass, chips and cards */
+  --color-ink-800: rgb(255 255 255 / 0.15); /* hairline */
+  --color-ink-700: rgb(255 255 255 / 0.25); /* hairline, stronger */
 
   /* ---- text (contrast measured against ink-950) ---- */
-  --color-paper: #f4f2ef; /* 17.71:1 — warm off-white, deliberately not #FFF */
-  --color-muted: #9c9ca6; /* 7.27:1 — passes AA for body */
+  --color-paper: #ffffff;
+  --color-muted: rgb(255 255 255 / 0.8);
   /* faint started at #67676F (3.53:1) which FAILED AA for small text.
      Measured up to #7A7A84 = 4.66:1, still 2.6 points clear of muted so it
      reads tertiary. It is on every eyebrow, caption and metric label.
      DO NOT DARKEN THIS without re-measuring. */
-  --color-faint: #7a7a84;
+  --color-faint: rgb(255 255 255 / 0.6);
 
   /* ---- the one accent ----
      On an ink-950 page `signal` measures 5.58:1, so it passes AA as text and
      not merely as decoration. On a `signal` FILL the polarity inverts and is
      counterintuitive: dark ink passes at 5.58:1 and white FAILS at 3.18:1 —
      which is why accent buttons are `text-ink-950` on red, never white. */
-  --color-signal: #ff3b2f;
-  --color-signal-hi: #ff5b4f; /* hover — 6.47:1 */
-  --color-signal-lo: #e22a1e; /* pressed */
+  --color-signal: #ffffff;
+  --color-signal-hi: rgb(255 255 255 / 0.85);
+  --color-signal-lo: rgb(255 255 255 / 0.7);
 
   /* ---- type: sizes carry their own line-height / letter-spacing ---- */
-  --text-eyebrow: 0.75rem;
+  --text-eyebrow: 0.6875rem;
   --text-eyebrow--line-height: 1;
-  --text-eyebrow--letter-spacing: 0.16em;
+  --text-eyebrow--letter-spacing: 0.15em;
 
-  --text-display: clamp(2.75rem, 8.5vw, 6.75rem);
-  --text-display--line-height: 0.94;
+  --text-display: clamp(3rem, 6.2vw, 4.75rem);
+  --text-display--line-height: 1.05;
   --text-display--letter-spacing: -0.03em;
 
   --text-h1: clamp(2.25rem, 5.5vw, 4rem);
@@ -237,6 +238,33 @@
   }
 }
 
+/* GLASS. The elevated surfaces are translucent white over the fixed backdrop
+ * (see <Backdrop>), so every one of them blurs what is behind it. Declared once
+ * here rather than as a `backdrop-blur-md` on each of the ~30 call sites. */
+@layer components {
+  .bg-ink-900,
+  .bg-ink-850 {
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  /* The left-accent badge: a white rule, a glass chip, a small tracked label. */
+  .badge {
+    display: inline-block;
+    border-left: 2px solid #ffffff;
+    background-color: rgb(255 255 255 / 0.15);
+    padding: 0.5rem 0.75rem;
+    color: #ffffff;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Type set straight on the backdrop carries a soft shadow to stay readable. */
+  .on-backdrop {
+    filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.35));
+  }
+}
+
 @layer base {
   :root {
     /* Makes the UA render scrollbars, form controls and autofill dark. This is
@@ -260,8 +288,8 @@
   }
 
   ::selection {
-    background-color: var(--color-signal);
-    color: var(--color-ink-950); /* dark-on-red, per the contrast finding above */
+    background-color: rgb(255 255 255 / 0.2);
+    color: #ffffff;
   }
 
   :focus-visible {

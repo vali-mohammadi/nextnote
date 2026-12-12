@@ -1,4 +1,4 @@
-import { Instrument_Serif, Inter } from 'next/font/google'
+import { Inter } from 'next/font/google'
 
 /**
  * The two faces, instantiated exactly once for the whole app.
@@ -14,15 +14,6 @@ import { Instrument_Serif, Inter } from 'next/font/google'
  * one also keeps font preloading off the /admin routes.
  */
 
-/** Display face — headings only. Instrument Serif ships a single weight (400). */
-export const instrumentSerif = Instrument_Serif({
-  display: 'swap',
-  style: ['normal', 'italic'],
-  subsets: ['latin'],
-  variable: '--font-instrument-serif',
-  weight: '400',
-})
-
 /** Body face. Inter is a variable font, so no `weight` is passed. */
 export const inter = Inter({
   display: 'swap',
@@ -31,4 +22,4 @@ export const inter = Inter({
 })
 
 /** Convenience for the one place that needs both: <html className={fontClassNames}>. */
-export const fontClassNames = `${inter.variable} ${instrumentSerif.variable}`
+export const fontClassNames = inter.variable
