@@ -1,7 +1,7 @@
 # FINAL STEP — rotate the exposed credentials
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 04
 Parent: [Map: nextnote production deploy](../map.md)
 
@@ -25,3 +25,7 @@ Nothing to decide — this is the last action of the effort, and it is **not opt
 ## Not to be done by an agent
 
 The credential law in the map still holds. Every step above is a dashboard action on the user's own accounts. An agent's role here is to **remind, verify afterwards, and confirm production still works** — never to perform the rotation or to handle the new values.
+
+## Resolution
+
+The owner rotated the Neon password and the Blob read-write token and confirmed it on 2026-12-13. Closed before the repository was made public.
