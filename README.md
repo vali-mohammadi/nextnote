@@ -120,7 +120,7 @@ pnpm verify:seed   # 56 read-only checks on the seeded data
 
 ## Known gaps
 
-- **It is a demo site.** Halyard is made up. The 51 seeded documents are placeholder copy, and the images are SVG gradients generated from the site palette.
+- **It is a demo site.** Halyard is made up. The 51 seeded documents are placeholder copy, and the seeded images are SVG gradients generated from the site palette. The film behind every page is one hosted video.
 - **CI does not run the Playwright tests.** It runs lint, typecheck, seed, build, `verify:seed` and the integration tests. The cache `HIT` and `MISS` check was measured on a production build, not in CI.
 - **The preview secret is not a secret.** It sits in the Preview button's link, so every admin user's browser has it. The session check is what protects drafts.
 - **The seed is destructive.** It drops every table. It has a guard for remote databases, and an earlier reseed once left a production admin on the documented local login for a short time.
