@@ -16,7 +16,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
-VIDEO_URL_PLACEHOLDER
+https://github.com/user-attachments/assets/6e0869e0-9cb0-400c-b239-afca04936573
 
 ## Try it with your coding agent
 
