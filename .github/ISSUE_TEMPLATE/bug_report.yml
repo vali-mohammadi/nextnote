@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in the admin, the public site, the seed or a command does not work as described.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Paste the command and its output. Remove any secret or password first.
+      render: text
+  - type: input
+    id: node
+    attributes:
+      label: Node version and OS
+      placeholder: Node 22 on macOS 15
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - admin panel (blocks, live preview, publish)
+        - public site and routes
+        - seed or verify:seed
+        - revalidation or caching
+        - preview and access rules
+        - pnpm lint / test / build
+        - other

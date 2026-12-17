@@ -1,0 +1,22 @@
+name: Try it on my site
+description: You want a block-based Payload and Next.js site like this one and have a question.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste secrets, passwords or private content here. Describe the shape, not the content.
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup
+      description: Your Next.js and Payload versions, your database, where you deploy, and which blocks or content types you need.
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What you want to know or where you are stuck, for example publishing, preview or revalidation.
+    validations:
+      required: true

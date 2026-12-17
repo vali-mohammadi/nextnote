@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "nextnote"
+abstract: "An agency website on Next.js 16 and Payload CMS 3 for a made-up studio: nine block types behind one typed renderer, draft preview that needs a signed-in editor, and publishing that revalidates only the routes that show the change."
+type: software
+authors:
+  - family-names: Mohammadi
+    given-names: Vali
+version: 1.0.0
+date-released: 2026-12-18
+license: MIT
+repository-code: "https://github.com/vali-mohammadi/nextnote"
+url: "https://nextnote-theta.vercel.app"
+keywords:
+  - nextjs
+  - payload-cms
+  - headless-cms
+  - typescript
+  - live-preview
+  - incremental-static-regeneration

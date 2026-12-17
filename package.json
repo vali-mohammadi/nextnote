@@ -1,7 +1,28 @@
 {
   "name": "nextnote",
   "version": "1.0.0",
-  "description": "Next.js 16 + Payload CMS 3 agency-site POC on SQLite",
+  "description": "Agency website on Next.js 16 and Payload CMS 3: block-based pages, draft preview that needs a signed-in editor, and publishing that revalidates only the routes that show the change",
+  "keywords": [
+    "nextjs",
+    "payload-cms",
+    "headless-cms",
+    "typescript",
+    "tailwindcss",
+    "live-preview",
+    "revalidation",
+    "sqlite",
+    "postgres",
+    "vercel"
+  ],
+  "homepage": "https://nextnote-theta.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vali-mohammadi/nextnote.git"
+  },
+  "bugs": {
+    "url": "https://github.com/vali-mohammadi/nextnote/issues"
+  },
+  "author": "Vali Ollah Mohammadi",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@11.10.0",
