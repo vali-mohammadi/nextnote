@@ -53,3 +53,7 @@ next-env.d.ts
 /blob-report/
 /playwright/.cache/
 .env*
+
+# Local agent notes and editor launch config
+.scratch/
+.claude/

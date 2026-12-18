@@ -236,13 +236,13 @@ Payload's docs and official website template use `overrideAccess: isDraftMode`, 
 
 ## Deploying on Vercel
 
-Not done here — SQLite and local-disk media are deliberate for a zero-infrastructure POC. The delta:
+The live site runs this way. Development, the seed script, tests and CI use SQLite and local disk; production on Vercel uses Postgres (Neon) and Vercel Blob. `src/payload.config.ts` picks the adapter from `DATABASE_URL`. What changes between the two:
 
 | Concern | Change |
 | --- | --- |
-| Database | `@payloadcms/db-sqlite` → `@payloadcms/db-postgres`, Neon via `vercel install neon` |
-| Migrations | local Drizzle `push` mode → real migrations (`pnpm payload migrate:create initial`), run from the build command |
-| Media | local disk → `@payloadcms/storage-vercel-blob` with `clientUploads: true` |
+| Database | `@payloadcms/db-sqlite` locally, `@payloadcms/db-postgres` in production (Neon via `vercel install neon`) |
+| Migrations | local Drizzle `push` mode; production runs the migrations in `src/migrations` from the `vercel-build` script |
+| Media | local disk locally, `@payloadcms/storage-vercel-blob` with `clientUploads: true` in production |
 | Build / runtime | nothing — `withPayload` already externalises `sharp`, `libsql`, `graphql`, `drizzle-kit` and `pino` |
 | Seed | **never at build time** — it is destructive, builds may lack database access, and every push would wipe production. Run it once, from a laptop, against production env vars |
 
@@ -261,7 +261,7 @@ db: postgresAdapter({
 
 **Avoid `@payloadcms/db-vercel-postgres`** despite the name. It depends on `@vercel/postgres`, which npm marks deprecated in favour of Marketplace integrations; Payload's own `with-vercel-postgres` template is stale in this respect, and Vercel Postgres is no longer a first-party product.
 
-Locally this project runs Drizzle in `push` mode with no `src/migrations` — correct for a POC and explicitly not to be mixed with generated migrations on the same database. Postgres needs real migrations, generated from scratch since SQL is not portable across dialects. Then set the Vercel Build Command to run them first — e.g. a `"ci": "payload migrate && pnpm build"` script. Don't use `prodMigrations`; Payload warns it slows cold starts.
+Locally the SQLite database uses Drizzle `push` mode, which must not be mixed with generated migrations on the same database. Postgres uses real migrations in `src/migrations`, generated from scratch since SQL is not portable across dialects, and the `vercel-build` script runs `payload migrate` before the build. Don't use `prodMigrations`; Payload warns it slows cold starts.
 
 </details>
 
